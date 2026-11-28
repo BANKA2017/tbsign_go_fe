@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { clamp } from '@vueuse/core'
+import type { ComputedRef } from 'vue'
+import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
+import 'vue-virtual-scroller/index.css'
 import Modal from '~/components/Modal.vue'
 import { Notice, Request } from '~/share/Tools'
 
@@ -110,7 +113,9 @@ const batchSelectAllInPage = (pid: number) => {
         return false
     })
     if (account) {
-        for (const tiebaItem of accountListFilterWrapper(account.id, accountIndex).slice(onePageItemsCount * (account.page || 0), onePageItemsCount + onePageItemsCount * (account.page || 0))) {
+        const filteredList = getFilteredAccountList(account)
+        const selectedList = switchList.no_page ? filteredList : filteredList.slice(onePageItemsCount * (account.page || 0), onePageItemsCount + onePageItemsCount * (account.page || 0))
+        for (const tiebaItem of selectedList) {
             batchAdd(pid, tiebaItem.fid)
         }
     }
@@ -225,16 +230,24 @@ const tblistFilter = computed(() => {
     if (Object.keys(tbList.value).length === 0) {
         return {}
     }
+    const today = new Date().getDate()
     let _list: Record<string, { success: number; failed: number; pending: number; ignore: number }> = {}
     for (const pid in tbList.value) {
         const pidItem = tbList.value[pid]
         if (pidItem) {
-            _list[pid] = {
-                success: pidItem.filter((item) => !item.no && item.status === 0 && new Date().getDate() === item.latest).length,
-                failed: pidItem.filter((item) => !item.no && item.status !== 0 && new Date().getDate() === item.latest).length,
-                pending: pidItem.filter((item) => !item.no && new Date().getDate() !== item.latest).length,
-                ignore: pidItem.filter((item) => item.no).length
+            const stats = { success: 0, failed: 0, pending: 0, ignore: 0 }
+            for (const item of pidItem) {
+                if (item.no) {
+                    stats.ignore++
+                } else if (item.latest !== today) {
+                    stats.pending++
+                } else if (item.status === 0) {
+                    stats.success++
+                } else {
+                    stats.failed++
+                }
             }
+            _list[pid] = stats
         }
     }
     return _list
@@ -257,12 +270,15 @@ const tbStatus = computed(() => {
     }
 })
 
-type switchListKeys = 'signmode' | 'unfollow_forum_when_deleting'
+type switchListKeys = 'signmode' | 'unfollow_forum_when_deleting' | 'move_to_ignore_when_special_error' | 'double_exp' | 'no_page'
 const switchList = reactive<{
     [p in switchListKeys]: boolean
 }>({
     signmode: false,
-    unfollow_forum_when_deleting: false
+    unfollow_forum_when_deleting: false,
+    move_to_ignore_when_special_error: false,
+    no_page: false,
+    double_exp: false
 })
 
 const updateUserSignSwitch = (name: switchListKeys) => {
@@ -285,8 +301,8 @@ const updateUserSignSwitch = (name: switchListKeys) => {
     })
 }
 
-const getUserSignSwitch = (name: switchListKeys) => {
-    Request(store.basePath + '/passport/switch/' + name, {
+const getUserSignSwitch = (name?: switchListKeys) => {
+    Request(store.basePath + '/passport/switch' + (name ? '/' + name : ''), {
         headers: {
             Authorization: store.authorization
         }
@@ -295,7 +311,14 @@ const getUserSignSwitch = (name: switchListKeys) => {
             Notice(res.message, 'error')
             return
         }
-        switchList[name] = res.data
+        if (name) {
+            switchList[name] = res.data
+        } else {
+            for (const key in res.data) {
+                switchList[key] = res.data[key]
+            }
+        }
+
         //console.log(res)
     })
 }
@@ -789,33 +812,72 @@ const submitQRLogin = () => {
         })
 }
 
-const accountListFilterWrapper = (id: number, accountIndex: number) => {
-    const tmpList = (tbList.value[id] || [])
-        .filter((tiebaItem) => {
-            switch (accounts.value[accountIndex].filter) {
-                case 'ignore':
-                    return !!tiebaItem.no
-                case 'wait':
-                    return !tiebaItem.no && new Date().getDate() !== tiebaItem.latest
-                case 'fail':
-                    return !tiebaItem.no && tiebaItem.status !== 0
-                case 'success':
-                    return !tiebaItem.no && tiebaItem.status === 0 && new Date().getDate() === tiebaItem.latest
-                default:
-                    return true
+type AccountItem = (typeof accounts.value)[number]
+const accountListFilterCache = new WeakMap<object, ComputedRef<ForumListItem[]>>()
+
+const getAccountListFilter = (account: AccountItem) => {
+    let cachedList = accountListFilterCache.get(account)
+    if (!cachedList) {
+        cachedList = computed(() => {
+            const forums = tbList.value[account.id] || []
+            const filter = account.filter
+            const search = account.search
+            const today = new Date().getDate()
+            const filteredList: ForumListItem[] = []
+
+            for (const tiebaItem of forums) {
+                let matchesFilter = true
+                switch (filter) {
+                    case 'ignore':
+                        matchesFilter = !!tiebaItem.no
+                        break
+                    case 'wait':
+                        matchesFilter = !tiebaItem.no && today !== tiebaItem.latest
+                        break
+                    case 'fail':
+                        matchesFilter = !tiebaItem.no && today === tiebaItem.latest && tiebaItem.status !== 0
+                        break
+                    case 'success':
+                        matchesFilter = !tiebaItem.no && tiebaItem.status === 0 && today === tiebaItem.latest
+                        break
+                }
+                if (matchesFilter && (!search || tiebaItem.tieba.toString().includes(search))) {
+                    filteredList.push(tiebaItem)
+                }
             }
+
+            return filteredList
         })
-        .filter((tiebaItem) => {
-            if (!accounts.value[accountIndex].search) {
-                return true
-            }
-            return tiebaItem.tieba.toString().includes(accounts.value[accountIndex].search)
-        })
-    // effect
-    if (tmpList.length / onePageItemsCount < accounts.value[accountIndex].page) {
-        accounts.value[accountIndex].page = tmpList.length > 0 ? Math.ceil(tmpList.length / onePageItemsCount) - 1 : 0
+        accountListFilterCache.set(account, cachedList)
     }
-    return tmpList
+    return cachedList
+}
+
+const getFilteredAccountList = (account: AccountItem) => {
+    const filteredList = getAccountListFilter(account).value
+    const pageCount = Math.ceil(filteredList.length / onePageItemsCount)
+    if (account.page >= pageCount && account.page > 0) {
+        account.page = Math.max(pageCount - 1, 0)
+    }
+    return filteredList
+}
+
+const accountVisibleListCache = new WeakMap<object, ComputedRef<ForumListItem[]>>()
+
+const getAccountVisibleList = (account: AccountItem) => {
+    let visibleList = accountVisibleListCache.get(account)
+    if (!visibleList) {
+        visibleList = computed(() => {
+            const filteredList = getFilteredAccountList(account)
+            if (switchList.no_page) {
+                return filteredList
+            }
+            const start = onePageItemsCount * (account.page || 0)
+            return filteredList.slice(start, start + onePageItemsCount)
+        })
+        accountVisibleListCache.set(account, visibleList)
+    }
+    return visibleList
 }
 
 onMounted(() => {
@@ -844,8 +906,9 @@ onMounted(() => {
             // Notice(e.toString(), 'error')
         }
     }
-    getUserSignSwitch('signmode')
-    getUserSignSwitch('unfollow_forum_when_deleting')
+    getUserSignSwitch()
+    // getUserSignSwitch('move_to_ignore_when_special_error')
+
     getForumList()
 })
 </script>
@@ -1025,25 +1088,57 @@ onMounted(() => {
                             @change="updateUserSignSwitch('unfollow_forum_when_deleting')"
                         /><span class="ml-1">删除贴吧时取关</span></label
                     >
+                    <label class="form-check flex align-items-center gap-2 mb-1">
+                        <input input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.no_page" @change="updateUserSignSwitch('no_page')" /><span class="ml-1"
+                            >贴吧列表不分页</span
+                        ></label
+                    >
+                    <label class="form-check flex align-items-center gap-2 mb-1">
+                        <input input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.double_exp" @change="updateUserSignSwitch('double_exp')" /><span class="ml-1"
+                            >双倍签到经验</span
+                        ></label
+                    >
+                    <!--<label class="form-check flex align-items-center gap-2 mb-1">
+                        <input
+                            input
+                            type="checkbox"
+                            class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1"
+                            v-model="switchList.move_to_ignore_when_special_error"
+                            @change="updateUserSignSwitch('move_to_ignore_when_special_error')"
+                        /><span class="ml-1">无法签到时自动忽略</span></label
+                    >-->
                 </div>
             </template>
         </Modal>
     </div>
 
     <div class="grid grid-cols-12 gap-2 mt-2 mb-12">
-        <div v-for="(account, index) in accounts" :key="account.id" class="bg-gray-200 dark:bg-gray-800 col-span-12 rounded-2xl">
+        <div v-for="account in accounts" :key="account.id" class="bg-gray-200 dark:bg-gray-800 col-span-12 rounded-2xl">
             <div
-                :class="{ flex: true, 'justify-between': true, 'cursor-pointer': signComponentStatus, sticky: true, 'top-0': true, 'bg-gray-200': true, 'dark:bg-gray-800': true, 'z-10': true, 'px-3': true, 'pt-2': true, ' rounded-2xl': true }"
+                :class="{
+                    flex: true,
+                    'justify-between': true,
+                    'cursor-pointer': signComponentStatus,
+                    sticky: true,
+                    'top-0': true,
+                    'bg-gray-200': true,
+                    'dark:bg-gray-800': true,
+                    'z-10': true,
+                    'px-3': true,
+                    'pt-2': true,
+                    'pb-2': !account.more,
+                    ' rounded-2xl': true
+                }"
                 @click="
                     () => {
                         if (signComponentStatus) {
-                            accounts[index].more = !accounts[index].more
+                            account.more = !account.more
                         }
                     }
                 "
             >
                 <div class="flex gap-3">
-                    <div :class="{ relative: true, hidden: true, '2xs:block': !(editMode || accounts[index].more), 'xs:block': true }">
+                    <div :class="{ relative: true, hidden: true, '2xs:block': !(editMode || account.more), 'xs:block': true }">
                         <img :alt="`baidu-avatar-` + account.portrait" :src="`https://himg.bdimg.com/sys/portraitn/item/${account.portrait}`" loading="lazy" class="w-10 h-10 rounded-full my-1 bg-gray-300 dark:bg-gray-700" />
                         <div
                             :class="`h-2 w-2 absolute right-1 bottom-1 rounded-full border ` + (account.status === undefined ? 'bg-gray-500 border-gray-500' : account.status ? 'bg-green-500 border-green-500' : 'bg-pink-500 border-pink-500')"
@@ -1053,25 +1148,13 @@ onMounted(() => {
                             }"
                         ></div>
                     </div>
-                    <div :class="{ 'max-w-20': accounts[index].more, 'max-w-40': !accounts[index].more, 'xs:max-w-40': true, flex: true, 'flex-col': true }">
-                        <NuxtLink
-                            :class="{
-                                'overflow-hidden': true,
-                                truncate: true,
-                                'whitespace-nowrap': true,
-                                'inline-block': true,
-                                'hover:underline': true,
-                                'underline-offset-2': true
-                            }"
-                            :title="account.portrait"
-                            :to="`https://tieba.baidu.com/home/main?id=${account.portrait}`"
-                            target="blank"
-                        >
+                    <div :class="{ 'max-w-20': account.more, 'max-w-40': !account.more, 'xs:max-w-40 flex flex-col': true }">
+                        <NuxtLink class="overflow-hidden truncate whitespace-nowrap inline-block hover:underline underline-offset-2" :title="account.portrait" :to="`https://tieba.baidu.com/home/main?id=${account.portrait}`" target="blank">
                             {{ account.name || account.portrait }}</NuxtLink
                         >
                         <div
                             v-if="signComponentStatus"
-                            :class="{ 'text-sm': true, flex: true, 'flex-col': accounts[index].more, 'flex-row': !accounts[index].more, 'xs:flex-row': true }"
+                            :class="{ 'text-sm flex xs:flex-row': true, 'flex-col': account.more, 'flex-row': !account.more }"
                             :title="(tblistFilter[account.id]?.success || 0) + '成功，' + (tblistFilter[account.id]?.failed || 0) + '失败，' + (tblistFilter[account.id]?.pending || 0) + '等待，' + (tblistFilter[account.id]?.ignore || 0) + '忽略'"
                             :aria-label="
                                 (tblistFilter[account.id]?.success || 0) + '成功，' + (tblistFilter[account.id]?.failed || 0) + '失败，' + (tblistFilter[account.id]?.pending || 0) + '等待，' + (tblistFilter[account.id]?.ignore || 0) + '忽略'
@@ -1080,13 +1163,11 @@ onMounted(() => {
                             <div v-if="loadingList" class="w-20 h-4 rounded bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
                             <template v-else>
                                 <div>
-                                    <span class="text-green-500">{{ tblistFilter[account.id]?.success || 0 }}</span
-                                    ><span class="mx-0.5">/</span><span class="text-pink-500">{{ tblistFilter[account.id]?.failed || 0 }}</span
+                                    <span class="text-green-500">{{ tblistFilter[account.id]?.success || 0 }}</span><span class="mx-0.5">/</span><span class="text-pink-500">{{ tblistFilter[account.id]?.failed || 0 }}</span
                                     ><span class="mx-0.5">/</span>
                                 </div>
                                 <div>
-                                    <span class="text-orange-500">{{ tblistFilter[account.id]?.pending || 0 }}</span
-                                    ><span class="mx-0.5">/</span><span class="text-gray-600 dark:text-gray-400">{{ tblistFilter[account.id]?.ignore || 0 }}</span>
+                                    <span class="text-orange-500">{{ tblistFilter[account.id]?.pending || 0 }}</span><span class="mx-0.5">/</span><span class="text-gray-600 dark:text-gray-400">{{ tblistFilter[account.id]?.ignore || 0 }}</span>
                                 </div>
                             </template>
                         </div>
@@ -1100,24 +1181,18 @@ onMounted(() => {
                         }
                     "
                 >
-                    <div v-show="accounts[index].more" class="flex">
+                    <div v-if="account.more" class="flex">
                         <select
                             title="页码"
-                            :aria-label="accounts[index].name + '贴吧列表的页码'"
-                            v-model="accounts[index].page"
+                            :aria-label="account.name + '贴吧列表的页码'"
+                            v-model="account.page"
                             class="rounded-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-select block w-24 mx-1 my-1 text-sm h-10"
                             placeholder="页码"
-                            v-show="new Array(Math.ceil((accountListFilterWrapper(account.id, index) || []).length / onePageItemsCount)).length > 0"
+                            v-if="!switchList.no_page && getFilteredAccountList(account).length > 0"
                         >
-                            <option :value="i" v-for="i in Object.keys(new Array(Math.ceil((accountListFilterWrapper(account.id, index) || []).length / onePageItemsCount)).fill(null))">第{{ Number(i) + 1 }}页</option>
+                            <option :value="page - 1" v-for="page in Math.ceil(getFilteredAccountList(account).length / onePageItemsCount)">第{{ page }}页</option>
                         </select>
-                        <select
-                            title="筛选"
-                            :aria-label="accounts[index].name + '贴吧列表的筛选类型'"
-                            v-model="accounts[index].filter"
-                            class="rounded-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-select w-22 mx-1 my-1 text-sm h-10"
-                            placeholder="筛选"
-                        >
+                        <select title="筛选" :aria-label="account.name + '贴吧列表的筛选类型'" v-model="account.filter" class="rounded-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-select w-22 mx-1 my-1 text-sm h-10" placeholder="筛选">
                             <option value="all">全部</option>
                             <option value="success">成功</option>
                             <option value="fail">失败</option>
@@ -1136,102 +1211,103 @@ onMounted(() => {
                     </button>
                     <button
                         v-if="signComponentStatus"
-                        @click="accounts[index].more = !accounts[index].more"
-                        :class="{ 'rounded-full h-10 text-gray-900 dark:text-gray-100 transition-all my-1': true, 'rotate-180': accounts[index].more }"
+                        @click="account.more = !account.more"
+                        :class="{ 'rounded-full h-10 text-gray-900 dark:text-gray-100 transition-all my-1': true, 'rotate-180': account.more }"
                         title="展开贴吧列表"
                         aria-label="展开贴吧列表"
                     >
-                        <uno-icon v-if="accounts[index].more" class="i-bi:arrows-collapse" style="width: 1.5em; height: 1.5em" />
+                        <uno-icon v-if="account.more" class="i-bi:arrows-collapse" style="width: 1.5em; height: 1.5em" />
                         <uno-icon v-else class="i-bi:arrows-expand" style="width: 1.5em; height: 1.5em" />
                     </button>
                 </div>
             </div>
-            <div
-                :class="{ 'list-in': accounts[index].more, 'list-out': !accounts[index].more, 'z-0': true, 'px-3': true, 'pb-2': true, ' rounded-b-2xl': true }"
-                :style="{
-                    'max-height': accounts[index].more
-                        ? (accountListFilterWrapper(account.id, index).slice(onePageItemsCount * (accounts[index].page || 0), onePageItemsCount + onePageItemsCount * (accounts[index].page || 0)).length * 3 + 8) * 2 + 'rem'
-                        : 0
-                }"
-            >
-                <input type="text" placeholder="搜索贴吧列表" v-model="accounts[index].search" class="block w-full bg-gray-200 dark:bg-gray-900 rounded-xl my-3" />
+            <Transition name="account-list">
+                <div
+                    v-if="account.more"
+                    class="z-0 px-3 pb-2 rounded-b-2xl"
+                    :style="{
+                        'max-height': (getAccountVisibleList(account).value.length * 3 + 8) * 2 + 'rem'
+                    }"
+                >
+                    <input type="text" placeholder="搜索贴吧列表" v-model="account.search" class="block w-full bg-gray-200 dark:bg-gray-900 rounded-xl my-3" />
 
-                <div v-for="(tiebaItem, i) in accountListFilterWrapper(account.id, index).slice(onePageItemsCount * (accounts[index].page || 0), onePageItemsCount + onePageItemsCount * (accounts[index].page || 0))" :key="account.id + '_' + i">
-                    <hr v-if="i > 0" class="border-gray-400 dark:border-gray-600" />
-                    <div
-                        :class="{
-                            flex: true,
-                            'justify-between': true,
-                            'py-1': true,
-                            'bg-gray-300': batchHas(tiebaItem.pid, tiebaItem.fid),
-                            'dark:bg-gray-700': batchHas(tiebaItem.pid, tiebaItem.fid),
-                            'cursor-pointer': editMode,
-                            '-mx-2': editMode,
-                            'px-2': editMode,
-                            'rounded-xl': editMode
-                        }"
-                        @click="batchModify(tiebaItem.index)"
-                    >
-                        <div class="flex flex-col">
-                            <div>
-                                <NuxtLink class="hover:underline underline-offset-2" :to="`https://tieba.baidu.com/f?kw=${tiebaItem.tieba}`" target="blank">{{ tiebaItem.tieba }}</NuxtLink>
-                            </div>
-                            <span class="text-xs text-gray-500 block">
-                                <span v-if="tiebaItem.no" class="text-gray-500">已忽略</span>
-                                <span v-else-if="tiebaItem.status === 0 && new Date().getDate() === tiebaItem.latest" class="text-green-500">已签到</span>
-                                <span v-else-if="new Date().getDate() !== tiebaItem.latest" class="text-orange-500">待签到</span>
-                                <span v-else-if="tiebaItem.status !== 0" class="text-pink-500" :title="tiebaItem.status + '#' + tiebaItem.last_error" :aria-label="tiebaItem.status + '#' + tiebaItem.last_error">{{
-                                    tiebaItem.status + '#' + tiebaItem.last_error
-                                }}</span>
-                            </span>
-                        </div>
-                        <div class="flex gap-2">
-                            <button
-                                v-show="editMode && batchSize === 0"
-                                class="transition-colors rounded-full text-pink-500"
-                                @click.stop="deleteForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
-                                :title="'删除贴吧 ' + account.name + '/' + tiebaItem.tieba"
-                                :aria-label="'删除贴吧 ' + account.name + '/' + tiebaItem.tieba"
-                            >
-                                <uno-icon class="i-bi:x-circle-fill" style="width: 1.5em; height: 1.5em" />
-                            </button>
-                            <div v-show="!editMode">
-                                <div v-if="tiebaItem.no" class="text-gray-500 inline-block pt-2">
-                                    <uno-icon class="i-bi:dash-circle-fill" style="width: 1.5em; height: 1.5em" />
+                    <DynamicScroller :items="getAccountVisibleList(account).value" :min-item-size="48" key-field="id" page-mode class="account-forum-scroller" list-class="account-forum-item">
+                        <template #default="{ item: tiebaItem, index: i, active }">
+                            <DynamicScrollerItem :item="tiebaItem" :active="active" :index="i" :class="{ 'border-t border-gray-400 dark:border-gray-600': i > 0 }">
+                                <div
+                                    :class="{
+                                        'flex justify-between py-1': true,
+                                        'bg-gray-300 dark:bg-gray-700': batchHas(tiebaItem.pid, tiebaItem.fid),
+                                        'cursor-pointer -mx-2 px-2 rounded-xl': editMode
+                                    }"
+                                    @click="batchModify(tiebaItem.index)"
+                                >
+                                    <div class="flex min-w-0 flex-1 flex-col">
+                                        <div>
+                                            <NuxtLink v-if="!editMode" class="block max-w-full truncate hover:underline underline-offset-2" :to="`https://tieba.baidu.com/f?kw=${tiebaItem.tieba}`" target="blank">
+                                                {{ tiebaItem.tieba }}
+                                            </NuxtLink>
+                                            <span v-else class="block max-w-full truncate">{{ tiebaItem.tieba }}</span>
+                                        </div>
+                                        <span class="text-xs text-gray-500 block">
+                                            <span v-if="tiebaItem.no" class="text-gray-500">已忽略</span>
+                                            <span v-else-if="tiebaItem.status === 0 && new Date().getDate() === tiebaItem.latest" class="text-green-500">已签到</span>
+                                            <span v-else-if="new Date().getDate() !== tiebaItem.latest" class="text-orange-500">待签到</span>
+                                            <span v-else-if="tiebaItem.status !== 0" class="text-pink-500" :title="tiebaItem.status + '#' + tiebaItem.last_error" :aria-label="tiebaItem.status + '#' + tiebaItem.last_error">{{
+                                                tiebaItem.status + '#' + tiebaItem.last_error
+                                            }}</span>
+                                        </span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button
+                                            v-show="editMode && batchSize === 0"
+                                            class="transition-colors rounded-full text-pink-500"
+                                            @click.stop="deleteForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
+                                            :title="'删除贴吧 ' + account.name + '/' + tiebaItem.tieba"
+                                            :aria-label="'删除贴吧 ' + account.name + '/' + tiebaItem.tieba"
+                                        >
+                                            <uno-icon class="i-bi:x-circle-fill" style="width: 1.5em; height: 1.5em" />
+                                        </button>
+                                        <div v-show="!editMode">
+                                            <div v-if="tiebaItem.no" class="text-gray-500 inline-block pt-2">
+                                                <uno-icon class="i-bi:dash-circle-fill" style="width: 1.5em; height: 1.5em" />
+                                            </div>
+                                            <div v-else-if="tiebaItem.status === 0 && new Date().getDate() === tiebaItem.latest" class="text-green-500 inline-block pt-2">
+                                                <uno-icon class="i-bi:check-circle-fill" style="width: 1.5em; height: 1.5em" />
+                                            </div>
+                                            <div v-else-if="new Date().getDate() !== tiebaItem.latest" class="text-orange-500 inline-block pt-2">
+                                                <uno-icon class="i-bi:clock-history" style="width: 1.5em; height: 1.5em" />
+                                            </div>
+                                            <div v-else class="text-pink-500 inline-block pt-2">
+                                                <uno-icon class="i-bi:exclamation-circle-fill" style="width: 1.5em; height: 1.5em" />
+                                            </div>
+                                        </div>
+                                        <button
+                                            v-show="editMode && batchSize === 0"
+                                            class="transition-colors text-gray-500"
+                                            @click.stop="updateIgnoreForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
+                                            :title="(tiebaItem.no ? '(已忽略)' : '(未忽略)') + '忽略签到贴吧 ' + account.name + '/' + tiebaItem.tieba"
+                                            :aria-label="(tiebaItem.no ? '(已忽略)' : '(未忽略)') + '忽略签到贴吧 ' + account.name + '/' + tiebaItem.tieba"
+                                        >
+                                            <uno-icon v-if="tiebaItem.no" class="i-bi:dash-circle-fill" style="width: 1.5em; height: 1.5em" />
+                                            <uno-icon v-else class="i-bi:dash-circle-dotted" style="width: 1.5em; height: 1.5em" />
+                                        </button>
+                                        <button
+                                            v-show="editMode && batchSize === 0"
+                                            class="transition-colors text-orange-500"
+                                            @click.stop="resetForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
+                                            :title="'重置签到状态 ' + account.name + '/' + tiebaItem.tieba"
+                                            :aria-label="'重置签到状态 ' + account.name + '/' + tiebaItem.tieba"
+                                        >
+                                            <uno-icon class="i-bi:bootstrap-reboot" style="width: 1.5em; height: 1.5em" />
+                                        </button>
+                                    </div>
                                 </div>
-                                <div v-else-if="tiebaItem.status === 0 && new Date().getDate() === tiebaItem.latest" class="text-green-500 inline-block pt-2">
-                                    <uno-icon class="i-bi:check-circle-fill" style="width: 1.5em; height: 1.5em" />
-                                </div>
-                                <div v-else-if="new Date().getDate() !== tiebaItem.latest" class="text-orange-500 inline-block pt-2">
-                                    <uno-icon class="i-bi:clock-history" style="width: 1.5em; height: 1.5em" />
-                                </div>
-                                <div v-else class="text-pink-500 inline-block pt-2">
-                                    <uno-icon class="i-bi:exclamation-circle-fill" style="width: 1.5em; height: 1.5em" />
-                                </div>
-                            </div>
-                            <button
-                                v-show="editMode && batchSize === 0"
-                                class="transition-colors text-gray-500"
-                                @click.stop="updateIgnoreForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
-                                :title="(tiebaItem.no ? '(已忽略)' : '(未忽略)') + '忽略签到贴吧 ' + account.name + '/' + tiebaItem.tieba"
-                                :aria-label="(tiebaItem.no ? '(已忽略)' : '(未忽略)') + '忽略签到贴吧 ' + account.name + '/' + tiebaItem.tieba"
-                            >
-                                <uno-icon v-if="tiebaItem.no" class="i-bi:dash-circle-fill" style="width: 1.5em; height: 1.5em" />
-                                <uno-icon v-else class="i-bi:dash-circle-dotted" style="width: 1.5em; height: 1.5em" />
-                            </button>
-                            <button
-                                v-show="editMode && batchSize === 0"
-                                class="transition-colors text-orange-500"
-                                @click.stop="resetForum(tiebaItem.pid, tiebaItem.fid, tiebaItem.index)"
-                                :title="'重置签到状态 ' + account.name + '/' + tiebaItem.tieba"
-                                :aria-label="'重置签到状态 ' + account.name + '/' + tiebaItem.tieba"
-                            >
-                                <uno-icon class="i-bi:bootstrap-reboot" style="width: 1.5em; height: 1.5em" />
-                            </button>
-                        </div>
-                    </div>
+                            </DynamicScrollerItem>
+                        </template>
+                    </DynamicScroller>
                 </div>
-            </div>
+            </Transition>
         </div>
     </div>
     <SyncModule
@@ -1296,4 +1372,26 @@ onMounted(() => {
     </Modal>
 </template>
 
-<style scoped></style>
+<style scoped>
+.account-forum-scroller {
+    overflow: visible !important;
+}
+
+.account-forum-scroller :deep(.account-forum-item) {
+    overflow: visible;
+}
+
+.account-list-enter-active,
+.account-list-leave-active {
+    overflow: hidden;
+    transition:
+        max-height 0.1s ease,
+        opacity 0.1s ease;
+}
+
+.account-list-enter-from,
+.account-list-leave-to {
+    max-height: 0 !important;
+    opacity: 0;
+}
+</style>

@@ -111,84 +111,102 @@
 
                         <hr class="border-gray-400 dark:border-gray-600 px-3 my-3" />
 
-                        <label class="my-1 flex justify-between" for="bark-key"> Bark key </label>
-                        <details role="button" class="text-sm">
-                            <summary>关于Bark</summary>
-                            <ul role="list" class="mb-3 marker:text-sky-500 list-disc list-inside">
-                                <li>Bark 仅支持 <a href="https://apps.apple.com/us/app/bark-customed-notifications/id1403753865" target="_blank" class="underline underline-offset-2">iOS/iPadOS 操作系统</a></li>
-                                <li>
-                                    本站使用的端点为 <span class="break-all font-mono mx-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">{{ accountInfo?.system_settings?.bark_addr }}</span
-                                    >{{ accountInfo?.system_settings?.bark_addr === 'https://api.day.app' ? '(官服)' : '' }}
-                                </li>
-                            </ul>
-                        </details>
-                        <input
-                            id="bark-key"
-                            type="text"
-                            class="placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
-                            v-model="settingsValue.bark_key"
-                        />
-                        <label class="my-1 flex justify-between" for="ntfy-topic"> Ntfy topic </label>
-                        <details role="button" class="text-sm">
-                            <summary>关于Ntfy</summary>
-                            <ul role="list" class="mb-3 marker:text-sky-500 list-disc list-inside">
-                                <li><a href="https://ntfy.sh" target="_blank" class="underline underline-offset-2">Ntfy.sh</a> 支持 Android/iOS/iPadOS/网页推送</li>
-                                <li>
-                                    任何人都可以访问<span class="break-all font-mono mx-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">{{
-                                        accountInfo?.system_settings?.ntfy_addr + '/' + (settingsValue.ntfy_topic ? settingsValue.ntfy_topic : '${ntfy_topic}')
-                                    }}</span
-                                    >取得历史推送，所以建议将此值设置得尽可能地长
-                                </li>
-                                <li>
-                                    本站使用的端点为 <span class="break-all font-mono mx-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">{{ accountInfo?.system_settings?.ntfy_addr }}</span
-                                    >{{ accountInfo?.system_settings?.ntfy_addr === 'https://ntfy.sh' ? '(官服)' : '' }}
-                                </li>
-                            </ul>
-                        </details>
-                        <input
-                            id="ntfy-topic"
-                            type="text"
-                            class="placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
-                            v-model="settingsValue.ntfy_topic"
-                        />
+                        <div class="flex flex-col gap-2">
+                            <label class="block" id="push-channel-label">推送渠道</label>
+                            <div class="grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-900" role="group" aria-labelledby="push-channel-label">
+                                <button
+                                    v-for="pushType in [
+                                        ['邮箱', 'email'],
+                                        ['Ntfy', 'ntfy'],
+                                        ['Bark', 'bark'],
+                                        ['PushDeer', 'pushdeer']
+                                    ]"
+                                    :class="[
+                                        'min-w-0 whitespace-nowrap rounded-lg px-1 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:px-2 sm:text-sm',
+                                        settingsValue.push_type === pushType[1] ? 'bg-sky-500 text-white shadow-sm' : 'text-gray-700 hover:bg-gray-200 dark:text-gray-200 dark:hover:bg-gray-700'
+                                    ]"
+                                    :key="pushType[1]"
+                                    type="button"
+                                    :aria-pressed="settingsValue.push_type === pushType[1]"
+                                    @click.prevent="settingsValue.push_type = pushType[1]"
+                                >
+                                    {{ pushType[0] }}
+                                </button>
+                            </div>
+                        </div>
 
-                        <label class="my-1 flex justify-between" for="pushdeer-key"> PushDeer key </label>
-                        <details role="button" class="text-sm">
-                            <summary>关于 Pushdeer</summary>
-                            <ul role="list" class="mb-3 marker:text-sky-500 list-disc list-inside">
-                                <li><a href="https://www.pushdeer.com/" target="_blank" class="underline underline-offset-2">PushDeer</a> 支持多种客户端</li>
-                                <li>
-                                    本站使用的端点为 <span class="break-all font-mono mx-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">{{ accountInfo?.system_settings?.pushdeer_addr }}</span
-                                    >{{ accountInfo?.system_settings?.pushdeer_addr === 'https://api2.pushdeer.com' ? '(官服)' : '' }}
-                                </li>
-                            </ul>
-                        </details>
-                        <input
-                            id="pushdeer-key"
-                            type="text"
-                            class="placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
-                            v-model="settingsValue.pushdeer_key"
-                        />
+                        <div class="flex flex-col gap-2">
+                            <template v-if="settingsValue.push_type === 'email'">
+                                <p class="text-sm text-gray-600 dark:text-gray-300">
+                                    发送到用户邮箱：<span class="break-all font-medium">{{ settingsValue.email || '尚未填写邮箱' }}</span>
+                                </p>
+                            </template>
+                            <template v-else-if="settingsValue.push_type === 'bark'">
+                                <label class="my-1 flex justify-between" for="bark-key">Bark key</label>
+                                <input
+                                    id="bark-key"
+                                    type="text"
+                                    class="w-full rounded-xl bg-gray-100 placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 dark:bg-gray-900 dark:text-gray-100"
+                                    v-model="settingsValue.bark_key"
+                                />
+                                <ul role="list" class="list-inside list-disc space-y-1 text-sm text-gray-600 marker:text-sky-500 dark:text-gray-300">
+                                    <li>Bark 仅支持 <a href="https://apps.apple.com/us/app/bark-customed-notifications/id1403753865" target="_blank" class="underline underline-offset-2">iOS/iPadOS 操作系统</a></li>
+                                    <li>
+                                        本站使用的端点为 <span class="mx-1 break-all font-mono underline underline-offset-2 decoration-sky-500 select-all">{{ accountInfo?.system_settings?.bark_addr }}</span>{{
+                                            accountInfo?.system_settings?.bark_addr === 'https://api.day.app' ? '(官服)' : ''
+                                        }}
+                                    </li>
+                                </ul>
+                            </template>
+                            <template v-else-if="settingsValue.push_type === 'ntfy'">
+                                <label class="my-1 flex justify-between" for="ntfy-topic">Ntfy topic</label>
+                                <input
+                                    id="ntfy-topic"
+                                    type="text"
+                                    class="w-full rounded-xl bg-gray-100 placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 dark:bg-gray-900 dark:text-gray-100"
+                                    v-model="settingsValue.ntfy_topic"
+                                />
+                                <ul role="list" class="list-inside list-disc space-y-1 text-sm text-gray-600 marker:text-sky-500 dark:text-gray-300">
+                                    <li><a href="https://ntfy.sh" target="_blank" class="underline underline-offset-2">Ntfy.sh</a> 支持 Android/iOS/iPadOS/网页推送</li>
+                                    <li>
+                                        任何人都可以访问<span class="mx-1 break-all font-mono underline underline-offset-2 decoration-sky-500 select-all">{{
+                                            accountInfo?.system_settings?.ntfy_addr + '/' + (settingsValue.ntfy_topic ? settingsValue.ntfy_topic : '${ntfy_topic}')
+                                        }}</span
+                                        >取得历史推送，所以建议设置长 <label for="ntfy-topic">Ntfy topic</label>
+                                    </li>
+                                    <li>
+                                        本站使用的端点为<span class="mx-1 break-all font-mono underline underline-offset-2 decoration-sky-500 select-all">{{ accountInfo?.system_settings?.ntfy_addr }}</span
+                                        >{{ accountInfo?.system_settings?.ntfy_addr === 'https://ntfy.sh' ? '(官服)' : '' }}
+                                    </li>
+                                </ul>
+                            </template>
+                            <template v-else-if="settingsValue.push_type === 'pushdeer'">
+                                <label class="my-1 flex justify-between" for="pushdeer-key">PushDeer key</label>
+                                <input
+                                    id="pushdeer-key"
+                                    type="text"
+                                    class="w-full rounded-xl bg-gray-100 placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 dark:bg-gray-900 dark:text-gray-100"
+                                    v-model="settingsValue.pushdeer_key"
+                                />
+                                <ul role="list" class="list-inside list-disc space-y-1 text-sm text-gray-600 marker:text-sky-500 dark:text-gray-300">
+                                    <li><a href="https://www.pushdeer.com/" target="_blank" class="underline underline-offset-2">PushDeer</a> 支持多种客户端</li>
+                                    <li>
+                                        本站使用的端点为 <span class="mx-1 break-all font-mono underline underline-offset-2 decoration-sky-500 select-all">{{ accountInfo?.system_settings?.pushdeer_addr }}</span>{{
+                                            accountInfo?.system_settings?.pushdeer_addr === 'https://api2.pushdeer.com' ? '(官服)' : ''
+                                        }}
+                                    </li>
+                                </ul>
+                            </template>
+                            <p v-else class="text-sm text-gray-600 dark:text-gray-300">请选择推送渠道。</p>
+                        </div>
 
-                        <label class="block my-1" for="push-type">首选推送渠道</label>
-                        <select
-                            id="push-type"
-                            class="form-select placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
-                            v-model="settingsValue.push_type"
-                        >
-                            <option value="email">邮箱</option>
-                            <option value="ntfy">Ntfy</option>
-                            <option value="bark">Bark</option>
-                            <option value="pushdeer">PushDeer</option>
-                        </select>
-
-                        <label class="block my-1" for="push-type"
+                        <label class="block my-1" for="daily-report"
                             >推送每日签到报告{{
-                                !reportStatus ? '（站点已停用每日报告）' : (accountInfo?.system_settings?.go_daily_report_hour || -1) > -1 ? '（' + accountInfo.system_settings.go_daily_report_hour + ' 时开始推送）' : '（站点未开启每日报告）'
+                                !reportStatus ? '（站点已停用每日报告）' : (accountInfo?.system_settings?.go_daily_report_hour || -1) > -1 ? '（' + accountInfo.system_settings.go_daily_report_hour + ' 时开始推送）' : '（站点未启用每日报告）'
                             }}</label
                         >
                         <select
-                            id="push-type"
+                            id="daily-report"
                             class="form-select placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
                             v-model="settingsValue.daily_report"
                         >

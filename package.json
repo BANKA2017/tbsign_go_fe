@@ -26,7 +26,8 @@
         "noty": "^3.2.0-beta-deprecated",
         "nuxt": "4.6.4",
         "vue": "^3.5.45",
-        "vue-router": "^5.5.1"
+        "vue-router": "^5.5.1",
+        "vue-virtual-scroller": "^3.0.5"
     },
     "devDependencies": {
         "@nuxt/types": "^2.18.1",

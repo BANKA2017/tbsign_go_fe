@@ -559,8 +559,7 @@ onMounted(() => {
                                 :aria-label="(taskInfo?.succeed || 0) + '成功，' + (taskInfo?.failed || 0) + '失败，' + (taskInfo?.waiting || 0) + '等待'"
                             >
                                 <div>
-                                    <span class="text-green-500">{{ taskInfo?.succeed || 0 }}</span
-                                    ><span class="mx-0.5">/</span><span class="text-pink-500">{{ taskInfo?.failed || 0 }}</span
+                                    <span class="text-green-500">{{ taskInfo?.succeed || 0 }}</span><span class="mx-0.5">/</span><span class="text-pink-500">{{ taskInfo?.failed || 0 }}</span
                                     ><span class="mx-0.5">/</span>
                                 </div>
                                 <div>
