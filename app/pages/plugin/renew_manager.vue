@@ -349,16 +349,16 @@ onMounted(() => {
         <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
         <template v-else>
             <div class="relative my-3 overflow-hidden rounded-xl bg-gray-200 dark:bg-gray-800" v-for="task in tasksList" :key="task.pid.toString() + '_' + task.fname">
-                <div class="absolute inset-x-0 top-0 h-1 overflow-hidden" aria-hidden="true">
+                <div class="absolute inset-x-0 top-0 h-1 overflow-hidden bg-gray-300 dark:bg-gray-700" aria-hidden="true">
                     <div :style="{ width: clamp(Math.ceil((1 - (task.end - now) / (task.end - task.date)) * 100), 0, 100) + '%' }" class="absolute inset-y-0 left-0 bg-sky-500"></div>
                     <div
                         :style="{ width: clamp(Math.ceil((1 - (task.end - task.date - tasksSettings.action_interval * 24 * 60 * 60) / (task.end - task.date)) * 100), 0, 100) + '%' }"
                         v-show="clamp(Math.ceil((1 - (task.end - task.date - tasksSettings.action_interval * 24 * 60 * 60) / (task.end - task.date)) * 100), 0, 100) <= 100"
-                        class="absolute top-0 left-0 h-full border-r-2 border-pink-500"
+                        class="absolute top-0 left-0 h-full border-r-4 border-pink-500"
                     ></div>
                 </div>
-                <div class="relative flex items-center gap-2 px-3 pb-3 pt-4 sm:gap-3 sm:px-4">
-                    <button type="button" class="flex min-w-0 grow items-center gap-2 text-left sm:gap-3" :aria-expanded="isTaskExpanded(task.id)" :aria-controls="'renew-task-details-' + task.id" @click="toggleTaskExpanded(task.id)">
+                <div class="relative flex cursor-pointer items-center gap-2 px-3 pb-3 pt-4 transition-colors hover:bg-gray-300 dark:hover:bg-gray-700 sm:gap-3 sm:px-4" @click="toggleTaskExpanded(task.id)">
+                    <button type="button" class="flex min-w-0 grow items-center gap-2 text-left sm:gap-3" :aria-expanded="isTaskExpanded(task.id)" :aria-controls="'renew-task-details-' + task.id">
                         <span class="min-w-0 grow truncate font-bold">{{ task.fname }}</span>
                         <span class="shrink-0 text-xs sm:text-sm">{{ getPubDate(new Date(task.date * 1000)) }}</span>
                         <div :class="{ 'shrink-0': true, 'text-green-500': task.status === '成功', 'text-pink-500': task.status !== '成功' }">
@@ -366,7 +366,7 @@ onMounted(() => {
                             <uno-icon v-else class="i-bi:exclamation-circle-fill" :title="task.status" :aria-label="task.status" />
                         </div>
                     </button>
-                    <div class="flex shrink-0 items-center gap-1">
+                    <div class="flex shrink-0 cursor-auto items-center gap-1" @click.stop>
                         <Modal class="inline-flex" :title="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'" :aria-label="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'">
                             <template #default>
                                 <button type="button" class="rounded-lg bg-pink-500 px-2 py-1 text-sm text-gray-100 transition-colors hover:bg-pink-600 dark:hover:bg-pink-400">删除</button>
@@ -377,7 +377,7 @@ onMounted(() => {
                         </Modal>
                         <Modal class="inline-flex" :title="'@' + pidNameKV[task.pid] + ' 吧主考核任务记录'">
                             <template #default>
-                                <button type="button" class="rounded-lg bg-gray-300 px-2 py-1 text-sm text-gray-900 transition-colors hover:bg-gray-400 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600" title="日志">日志</button>
+                                <button type="button" class="rounded-lg bg-stone-300 px-2 py-1 text-sm text-gray-900 transition-colors hover:bg-gray-400 dark:bg-slate-700 dark:text-gray-100 dark:hover:bg-gray-600" title="日志">日志</button>
                             </template>
                             <template #container>
                                 <div class="mb-3 rounded-lg bg-gray-300 px-5 py-3 dark:bg-gray-800" v-for="(log_, i) in parseLogs(task.log)" :key="task.pid.toString() + '_' + task.fid + i">
@@ -395,7 +395,7 @@ onMounted(() => {
                     </div>
                 </div>
                 <div v-show="isTaskExpanded(task.id)" :id="'renew-task-details-' + task.id" class="px-3 pb-4 sm:px-4">
-                    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300"><span class="font-semibold text-gray-800 dark:text-gray-100">预计剩余：</span>{{ Eta(now, task.end) }}</p>
+                    <p class="mb-3 rounded-lg bg-gray-100/80 p-3 text-sm text-gray-600 dark:bg-gray-900/60 dark:text-gray-300"><span class="font-semibold text-gray-800 dark:text-gray-100">预计剩余：</span>{{ Eta(now, task.end) }}</p>
                     <dl class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         <div class="min-w-0 rounded-lg bg-gray-100/80 p-3 dark:bg-gray-900/60">
                             <dt class="mb-1 text-xs text-gray-600 dark:text-gray-400">吧主账号</dt>
