@@ -99,47 +99,35 @@ onMounted(() => {
             <div class="px-3 py-2">
                 <h2 class="text-xl font-bold">计划任务</h2>
             </div>
-            <div class="">
-                <div class="bg-gray-200 dark:bg-gray-800 col-span-12 rounded-2xl mb-3" v-for="job in activeCronJobs" :key="job.id">
-                    <div :class="{ flex: true, 'flex-col sm:flex-row': true, 'justify-between': true, 'bg-gray-200': true, 'dark:bg-gray-800': true, 'z-10': true, 'px-3': true, 'pt-2': true, ' rounded-2xl': true }">
-                        <div :class="{ 'max-w-40': true, 'xs:max-w-40': true, flex: true, 'flex-col': true }">
-                            <span
-                                :class="{
-                                    'overflow-hidden': true,
-                                    truncate: true,
-                                    'whitespace-nowrap': true,
-                                    'inline-block': true
-                                }"
-                            >
-                                {{ job.name }}</span
-                            >
-                            <div class="text-xs font-mono my-1 dark:text-gray-100">
-                                <span class="mr-1 border border-gray-500 px-2 py-0.5 rounded-xl" v-for="tag in job.tags" :key="tag?.[1] || tag[0]">tag:{{ tag }}</span>
+            <div>
+                <div class="mb-2 rounded-xl bg-gray-200 px-3 py-2 dark:bg-gray-800" v-for="job in activeCronJobs" :key="job.id">
+                    <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                        <div class="flex min-w-0 flex-1 items-center justify-between gap-2 lg:block">
+                            <span class="min-w-0 flex-1 truncate whitespace-nowrap font-medium">{{ job.name }}</span>
+                            <div class="flex max-w-36 shrink-0 flex-col items-end text-[10px] leading-tight text-gray-600 dark:text-gray-300 lg:mt-1 lg:items-start">
+                                <span class="truncate" v-for="tag in job.tags.filter((tag) => tag !== 'core' && tag !== 'plugin')" :key="tag">{{ tag }}</span>
                             </div>
                         </div>
-                        <div class="flex gap-1 mt-2">
-                            <div :class="{ flex: true, 'flex-col': true, 'gap-1': true }">
-                                <div class="overflow-hidden truncate whitespace-nowrap inline-block text-sm" title="上次运行时间" aria-label="上次运行时间">
-                                    <span class="font-bold">上次：</span>
+                        <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+                            <div class="flex flex-col gap-1 text-sm lg:flex-row lg:gap-4">
+                                <div class="whitespace-nowrap" title="上次运行时间" aria-label="上次运行时间">
+                                    <span class="font-semibold text-gray-600 dark:text-gray-300">上次：</span>
                                     <span class="font-mono">{{ job.running ? '~~' : job.last_start_at >= 0 ? getPubDate(new Date(job.last_start_at * 1000)) : '--' }}</span>
                                 </div>
-                                <div class="overflow-hidden truncate whitespace-nowrap inline-block text-sm" title="下次运行时间" aria-label="下次运行时间">
-                                    <span class="font-bold">下次：</span>
+                                <div class="whitespace-nowrap" title="下次运行时间" aria-label="下次运行时间">
+                                    <span class="font-semibold text-gray-600 dark:text-gray-300">下次：</span>
                                     <span class="font-mono">{{ getPubDate(new Date(job.next_time * 1000)) }}</span>
                                 </div>
                             </div>
+                            <Modal class="self-start lg:self-auto" :title="'立即执行: ' + job.name + ' ？'" :aria-label="'立即执行: ' + job.name + ' ？'">
+                                <template #default>
+                                    <button class="rounded-lg bg-pink-500 px-3 py-1 text-sm text-gray-100 transition-colors hover:bg-pink-600 dark:hover:bg-pink-400">立即运行</button>
+                                </template>
+                                <template #container>
+                                    <button class="bg-pink-500 hover:bg-pink-600 px-3 py-1 rounded-lg transition-colors text-gray-100 w-full text-lg" @click="doCronJob(job.id)">确认</button>
+                                </template>
+                            </Modal>
                         </div>
-                    </div>
-
-                    <div class="px-3 py-3">
-                        <Modal class="inline-block mr-1" :title="'立即执行: ' + job.name + ' ？'" :aria-label="'立即执行: ' + job.name + ' ？'">
-                            <template #default>
-                                <button class="bg-pink-500 hover:bg-pink-600 dark:hover:bg-pink-400 rounded-lg px-3 py-1 text-gray-100 transition-colors text-sm">立即运行</button>
-                            </template>
-                            <template #container>
-                                <button class="bg-pink-500 hover:bg-pink-600 px-3 py-1 rounded-lg transition-colors text-gray-100 w-full text-lg" @click="doCronJob(job.id)">确认</button>
-                            </template>
-                        </Modal>
                     </div>
                 </div>
             </div>

@@ -140,21 +140,22 @@ onMounted(() => {
             <div v-else>
                 <ul role="list" class="px-3 my-2 marker:text-sky-500 list-disc list-inside">
                     <li>
-                        如果下面列表中没有一项的右上角有<SvgCheck height="1.2em" width="1.2em" class="inline-block mx-0.5 -mt-0.5" />，说明当前版本过于老旧，或者属于拥有严重 BUG 被撤回的版本，建议前往
-                        <a href="https://github.com/BANKA2017/tbsign_go/releases" target="_blank" class="underline"><code>Releases</code></a> 下载文件替换更新
+                        如果下面列表中没有一项带有<span class="text-green-500"><uno-icon class="i-bi:check-circle-fill mx-0.5 -mt-0.5 inline-block text-sm" title="当前运行版本" aria-label="当前运行版本" /></span
+                        >标记，说明当前版本过于老旧，或者属于拥有严重 BUG 被撤回的版本，建议前往 <a href="https://github.com/BANKA2017/tbsign_go/releases" target="_blank" class="underline"><code>Releases</code></a> 下载文件替换更新
                     </li>
                     <li>无法保证直接升级一定能够成功，升级前请提前备份数据库</li>
                     <li @click="tenMinutesDelay = false" role="button">最后更新会有 10 分钟的延迟</li>
                     <li>降级可能会失败，或降级后无法正常使用</li>
                     <li>
-                        <span class="rounded-full mr-1">
-                            <span class="rounded-l-full pl-2 pr-1 text-sm border-2 bg-sky-500 border-sky-500 text-gray-100">{{ serverGoStatus.os }}</span>
-                            <span class="rounded-r-full pr-2 pl-1 text-sm border-2 border-sky-500">{{ serverGoStatus.arch }}</span> </span
-                        >是正式版，
-                        <span class="rounded-full mr-1">
-                            <span class="rounded-l-full pl-2 pr-1 text-sm border-2 bg-yellow-500 border-yellow-500 text-gray-900 font-semibold">{{ serverGoStatus.os }}</span>
-                            <span class="rounded-r-full pr-2 pl-1 text-sm border-2 border-yellow-500">{{ serverGoStatus.arch }}</span> </span
-                        >是 Pre-release 版
+                        <span class="relative mr-1 inline-flex overflow-hidden rounded-md bg-gray-200 px-2 py-0.5 text-sm dark:bg-gray-800">
+                            <span class="absolute inset-y-0 left-0 w-1 bg-sky-500"></span>
+                            正式版
+                        </span>
+                        <span class="relative mr-1 inline-flex overflow-hidden rounded-md bg-gray-200 px-2 py-0.5 text-sm dark:bg-gray-800">
+                            <span class="absolute inset-y-0 left-0 w-1 bg-yellow-500"></span>
+                            Pre-release 版
+                        </span>
+                        左侧色条用于区分版本类型
                     </li>
                     <li>
                         <Modal class="inline-block" title="更新来源" aria-label="更新来源">
@@ -179,8 +180,8 @@ onMounted(() => {
                     {{ releaseList.length == 0 ? '检查更新' : '刷新列表' }}
                 </button>
 
-                <div class="p-3 grid grid-cols-2 gap-2" v-if="releaseList.length > 0">
-                    <div class="col-span-2 md:col-span-1" v-for="(release, i) in releaseList.filter((x) => !tenMinutesDelay || Number(new Date(x.published_at)) + 1000 * 60 * 10 < Date.now())" :key="release.tag_name">
+                <div class="grid grid-cols-1 gap-1 p-3" v-if="releaseList.length > 0">
+                    <div v-for="(release, i) in releaseList.filter((x) => !tenMinutesDelay || Number(new Date(x.published_at)) + 1000 * 60 * 10 < Date.now())" :key="release.tag_name">
                         <UpdateSystemItem
                             :item="release.assets.find((x: any) => x.name.endsWith(Object.values(serverGoStatus).join('-') + (serverGoStatus.os === 'windows' ? '.exe' : '')))"
                             :url="release.html_url"
