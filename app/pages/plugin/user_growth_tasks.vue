@@ -310,7 +310,7 @@ onMounted(() => {
 
                     <Modal v-if="key === 'custom'" class="inline-block" title="编辑自定义任务" aria-label="编辑自定义任务">
                         <template #default>
-                            <SvgPencil role="button" height="1.2em" width="1.2em" class="inline-block -mt-0.5 border-b border-dotted cursor-pointer" />
+                            <SvgPencil role="button" height="1.2em" width="1.2em" class="inline-block -mt-0.5 border-b border-dotted border-gray-900 dark:border-gray-100 cursor-pointer" />
                         </template>
                         <template #container>
                             <div v-if="Object.keys(settings.ext_tasks).length > 0" class="space-y-2">
