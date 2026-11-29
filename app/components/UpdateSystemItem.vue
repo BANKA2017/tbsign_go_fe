@@ -91,11 +91,10 @@ const refreshPage = () => {
                             </ul>
 
                             <div class="mb-2 text-sm">
-                                <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-4" v-model="autoRestart" :id="'upgrade-auto-restart-' + targetVersion" /><label
-                                    class="ml-2 break-all"
-                                    :for="'upgrade-auto-restart-' + targetVersion"
-                                    >更新成功后尝试重启软件</label
-                                >
+                                <label class="form-check flex items-center gap-2 mb-1">
+                                    <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="autoRestart" :id="'upgrade-auto-restart-' + targetVersion" />
+                                    <span class="ml-1 break-all">更新成功后尝试重启软件</span>
+                                </label>
                             </div>
 
                             <button class="bg-pink-500 hover:bg-pink-600 dark:hover:bg-pink-400 px-3 py-1 rounded-lg transition-colors text-gray-100 w-full text-lg" @click="upgradeToVersion(targetVersion)">确认更新</button>

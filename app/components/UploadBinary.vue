@@ -249,9 +249,10 @@ const uploadBinary = (e: Event) => {
                 </label>
 
                 <div class="mb-2 text-sm">
-                    <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-4" v-model="autoRestart" id="upgrade-auto-restart-upload" /><label class="ml-2 break-all" for="upgrade-auto-restart-upload"
-                        >更新成功后尝试重启软件</label
-                    >
+                    <label class="form-check flex items-center gap-2 mb-1">
+                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="autoRestart" id="upgrade-auto-restart-upload" />
+                        <span class="ml-1 break-all">更新成功后尝试重启软件</span>
+                    </label>
                 </div>
 
                 <input v-if="yamlFile.file && binFile.file" type="submit" role="button" class="text-gray-100 rounded-lg px-3 py-1 bg-sky-500 hover:bg-sky-400 dark:hover:bg-sky-600 transition-colors" @click="uploadBinary" value="上传" />

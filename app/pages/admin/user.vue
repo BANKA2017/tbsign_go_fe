@@ -384,11 +384,12 @@ onMounted(() => {
                             <template v-if="activeAction === 'delete'">
                                 <p class="text-sm">注意！确认后将会彻底删除对应账号所有数据！此操作不可逆！</p>
                                 <div class="mb-2 text-sm">
-                                    <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-4" v-model="deleteAccountDoubleCheck" :id="'upgrade-double-check-:' + listItem.id" /><label
-                                        class="ml-2 break-all"
-                                        :for="'upgrade-double-check-:' + listItem.id"
-                                        >确认删除平台账号 <span class="break-all font-bold mr-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg">@{{ listItem.name }}</span></label
-                                    >
+                                    <label class="form-check flex items-center gap-2 mb-1">
+                                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="deleteAccountDoubleCheck" :id="'upgrade-double-check-:' + listItem.id" />
+                                        <span class="ml-1 break-all"
+                                            >确认删除平台账号 <span class="break-all font-bold mr-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg">@{{ listItem.name }}</span></span
+                                        >
+                                    </label>
                                 </div>
                                 <button
                                     :disabled="!deleteAccountDoubleCheck"
@@ -409,11 +410,10 @@ onMounted(() => {
                                     <li>确认后将会清空对应本站账号的所有贴吧账号本日的签到状态，会导致重签。</li>
                                     <li>短时间内频繁签到会导致对应的贴吧账号被封禁，请谨慎使用本功能。</li>
                                 </ul>
-                                <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-4" v-model="resetFailedOnly" :id="'upgrade-double-check-:' + listItem.id" /><label
-                                    class="ml-2"
-                                    :for="'upgrade-double-check-:' + listItem.id"
-                                    >仅重置签到失败的贴吧</label
-                                >
+                                <label class="form-check flex items-center gap-2 mb-1">
+                                    <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="resetFailedOnly" :id="'upgrade-double-check-:' + listItem.id" />
+                                    <span class="ml-1">仅重置签到失败的贴吧</span>
+                                </label>
                                 <button class="bg-pink-500 hover:bg-pink-600 dark:hover:bg-pink-400 px-3 py-1 rounded-lg transition-colors text-gray-100 w-full text-lg" @click="resetCheckinStatus(listItem.id, resetFailedOnly)">确认</button>
                             </template>
 

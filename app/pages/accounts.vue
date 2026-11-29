@@ -1075,26 +1075,21 @@ onMounted(() => {
             <template #container>
                 <div class="my-3">
                     <label class="form-check flex align-items-center gap-2 mb-1">
-                        <input input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.signmode" @change="updateUserSignSwitch('signmode')" /><span class="ml-1"
+                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.signmode" @change="updateUserSignSwitch('signmode')" /><span class="ml-1"
                             >停用签到<template v-if="syncPluginActive">和贴吧自动同步</template></span
                         ></label
                     >
                     <label class="form-check flex align-items-center gap-2 mb-1">
-                        <input
-                            input
-                            type="checkbox"
-                            class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1"
-                            v-model="switchList.unfollow_forum_when_deleting"
-                            @change="updateUserSignSwitch('unfollow_forum_when_deleting')"
-                        /><span class="ml-1">删除贴吧时取关</span></label
-                    >
-                    <label class="form-check flex align-items-center gap-2 mb-1">
-                        <input input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.no_page" @change="updateUserSignSwitch('no_page')" /><span class="ml-1"
-                            >贴吧列表不分页</span
+                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.unfollow_forum_when_deleting" @change="updateUserSignSwitch('unfollow_forum_when_deleting')" /><span
+                            class="ml-1"
+                            >删除贴吧时取关</span
                         ></label
                     >
                     <label class="form-check flex align-items-center gap-2 mb-1">
-                        <input input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.double_exp" @change="updateUserSignSwitch('double_exp')" /><span class="ml-1"
+                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.no_page" @change="updateUserSignSwitch('no_page')" /><span class="ml-1">贴吧列表不分页</span></label
+                    >
+                    <label class="form-check flex align-items-center gap-2 mb-1">
+                        <input type="checkbox" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500 my-1" v-model="switchList.double_exp" @change="updateUserSignSwitch('double_exp')" /><span class="ml-1"
                             >双倍签到经验</span
                         ></label
                     >

@@ -358,7 +358,6 @@ onMounted(() => {
                         <div v-for="character in list" :key="character.nid" class="my-1 flex justify-between">
                             <label class="form-check flex align-items-center gap-2">
                                 <input
-                                    input
                                     type="checkbox"
                                     class="form-checkbox bg-gray-100 dark:bg-gray-900 dark:checked:bg-blue-500 my-1"
                                     v-model="fourmSupportSettingsKV[activePID][character.nid]"
