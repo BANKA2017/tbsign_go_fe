@@ -320,21 +320,34 @@ const resetTask = (pid = 0, tid = 0) => {
 }
 
 const tasksSwitch = ref<boolean>(false)
+const tasksSwitchLoading = ref<boolean>(false)
 
 const updateTasksSwitch = () => {
+    if (tasksSwitchLoading.value) {
+        return
+    }
+    tasksSwitchLoading.value = true
     Request(store.basePath + '/plugins/kd_forum_like/switch', {
         headers: {
             Authorization: store.authorization
         },
         method: 'POST'
-    }).then((res) => {
-        if (res.code !== 200) {
-            Notice(res.message, 'error')
-            return
-        }
-        tasksSwitch.value = res.data
-        //console.log(res)
     })
+        .then((res) => {
+            if (res.code !== 200) {
+                Notice(res.message, 'error')
+                return
+            }
+            tasksSwitch.value = res.data
+            //console.log(res)
+        })
+        .catch((e) => {
+            console.error(e)
+            Notice('加载开关：' + e.toString(), 'error')
+        })
+        .finally(() => {
+            tasksSwitchLoading.value = false
+        })
 }
 
 const tasksConfig = reactive<{
@@ -404,21 +417,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="px-3 py-2">
-        <!--<div class="rounded-2xl bg-gray-200 dark:bg-gray-800 p-5 mb-2">
-            <ul class="col-span-2 md:col-span-1 list-disc list-inside marker:text-pink-500">
-            </ul>
-        </div>-->
-
-        <h3 class="text-2xl mb-4">设置</h3>
-
-        <button :class="{ 'bg-sky-500': !tasksSwitch, 'bg-pink-500': tasksSwitch, 'rounded-lg': true, 'px-3': true, 'py-1': true, 'text-gray-100': true, 'transition-colors': true }" @click="updateTasksSwitch">
-            {{ tasksSwitch ? '已开启' : '已停止' }}
-        </button>
-    </div>
-
-    <div class="px-3 py-2">
-        <h4 class="text-xl">任务列表</h4>
+    <div class="px-3 pt-2 pb-10">
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="text-xl">批量关注列表</h3>
+            <PluginToggle :checked="tasksSwitch" active-text="批量关注已开启" inactive-text="批量关注已停止" active-aria-label="停止批量关注任务" inactive-aria-label="开启批量关注任务" :disabled="tasksSwitchLoading" @click="updateTasksSwitch" />
+        </div>
 
         <div class="my-5 grid grid-cols-6 gap-2 max-w-[48em]">
             <Modal
@@ -529,7 +532,7 @@ onMounted(() => {
                 </template>
             </Modal>
         </div>
-        <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
+        <div v-if="loadingTasks" class="w-full h-32 rounded-2xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
         <template v-else>
             <div class="bg-gray-200 dark:bg-gray-800 col-span-12 rounded-2xl mb-3" v-for="(taskInfo, pid) in taskGroup" :key="pid">
                 <div :class="{ flex: true, 'justify-between': true, 'bg-gray-200': true, 'dark:bg-gray-800': true, 'z-10': true, 'px-3': true, 'pt-2': true, ' rounded-2xl': true }">

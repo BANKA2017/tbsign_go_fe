@@ -24,6 +24,18 @@ const tasksList = ref<
     }[]
 >([])
 
+const expandedTaskIds = ref<number[]>([])
+
+const isTaskExpanded = (id: number) => expandedTaskIds.value.includes(id)
+
+const toggleTaskExpanded = (id: number) => {
+    if (isTaskExpanded(id)) {
+        expandedTaskIds.value = expandedTaskIds.value.filter((taskId) => taskId !== id)
+    } else {
+        expandedTaskIds.value.push(id)
+    }
+}
+
 const taskToAdd = ref<{
     pid: number
     fname: string
@@ -132,21 +144,34 @@ onBeforeUnmount(() => {
 })
 
 const tasksSwitch = ref<boolean>(false)
+const tasksSwitchLoading = ref<boolean>(false)
 
 const updateTasksSwitch = () => {
+    if (tasksSwitchLoading.value) {
+        return
+    }
+    tasksSwitchLoading.value = true
     Request(store.basePath + '/plugins/kd_renew_manager/switch', {
         headers: {
             Authorization: store.authorization
         },
         method: 'POST'
-    }).then((res) => {
-        if (res.code !== 200) {
-            Notice(res.message, 'error')
-            return
-        }
-        tasksSwitch.value = res.data
-        //console.log(res)
     })
+        .then((res) => {
+            if (res.code !== 200) {
+                Notice(res.message, 'error')
+                return
+            }
+            tasksSwitch.value = res.data
+            //console.log(res)
+        })
+        .catch((e) => {
+            console.error(e)
+            Notice('加载开关：' + e.toString(), 'error')
+        })
+        .finally(() => {
+            tasksSwitchLoading.value = false
+        })
 }
 
 const tasksSettings = reactive<{
@@ -278,35 +303,13 @@ onMounted(() => {
                 <li>每天 <span class="text-pink-500 font-mono">2:00~2:30</span> 停止运行</li>
             </ul>
         </div>
-
-        <h3 class="text-2xl mb-4">设置</h3>
-
-        <button :class="{ 'bg-sky-500': !tasksSwitch, 'bg-pink-500': tasksSwitch, 'rounded-lg': true, 'px-3': true, 'py-1': true, 'text-gray-100': true, 'transition-colors': true }" @click="updateTasksSwitch">
-            {{ tasksSwitch ? '已开启' : '已停止' }}
-        </button>
-
-        <div class="my-5">
-            <h4 class="my-2 text-xl">添加到每日报告</h4>
-            <select v-model="tasksSettings.report_switch" class="bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-select rounded-xl">
-                <option :value="true">添加</option>
-                <option :value="false">不添加</option>
-            </select>
-            <h4 class="my-2 text-xl">检查间隔（天）</h4>
-            <p class="my-2">默认每天检查，适当调大间隔可以避免吧务后台操作记录刷屏</p>
-            <input
-                type="number"
-                min="1"
-                max="29"
-                class="form-input placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 min-w-[8rem] bg-gray-100 dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] rounded-xl"
-                v-model="tasksSettings.action_interval"
-            />
-        </div>
-
-        <button class="bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 transition-colors rounded-lg px-3 py-1 text-gray-100" @click="saveSettings">保存</button>
     </div>
 
     <div class="px-3 py-2">
-        <h4 class="text-xl">任务列表</h4>
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="text-xl">任务列表</h3>
+            <PluginToggle :checked="tasksSwitch" active-text="续期任务已开启" inactive-text="续期任务已停止" active-aria-label="停止续期任务" inactive-aria-label="开启续期任务" :disabled="tasksSwitchLoading" @click="updateTasksSwitch" />
+        </div>
 
         <div class="my-5 grid grid-cols-6 gap-2 max-w-[48em]">
             <Modal class="col-span-6 sm:col-span-3 lg:col-span-1" title="添加考核任务">
@@ -343,110 +346,110 @@ onMounted(() => {
                 </template>
             </Modal>
         </div>
-        <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
+        <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
         <template v-else>
-            <div class="border-4 border-gray-400 dark:border-gray-700 rounded-xl p-5 my-3" v-for="task in tasksList" :key="task.pid.toString() + '_' + task.fname">
-                <div class="text-sm progress bg-gray-300 dark:bg-gray-700">
-                    <div :style="{ width: clamp(Math.ceil((1 - (task.end - now) / (task.end - task.date)) * 100), 0, 100) + '%' }" class="progress-bar bg-sky-500"></div>
+            <div class="relative my-3 overflow-hidden rounded-xl bg-gray-200 dark:bg-gray-800" v-for="task in tasksList" :key="task.pid.toString() + '_' + task.fname">
+                <div class="absolute inset-x-0 top-0 h-1 overflow-hidden" aria-hidden="true">
+                    <div :style="{ width: clamp(Math.ceil((1 - (task.end - now) / (task.end - task.date)) * 100), 0, 100) + '%' }" class="absolute inset-y-0 left-0 bg-sky-500"></div>
                     <div
-                        :style="{ width: clamp(Math.ceil((1 - (task.end - task.date - tasksSettings.action_interval * 24 * 60 * 60) / (task.end - task.date)) * 100), 0, 100) + '%', overflow: 'hidden' }"
+                        :style="{ width: clamp(Math.ceil((1 - (task.end - task.date - tasksSettings.action_interval * 24 * 60 * 60) / (task.end - task.date)) * 100), 0, 100) + '%' }"
                         v-show="clamp(Math.ceil((1 - (task.end - task.date - tasksSettings.action_interval * 24 * 60 * 60) / (task.end - task.date)) * 100), 0, 100) <= 100"
-                        class="progress-checkpoint"
+                        class="absolute top-0 left-0 h-full border-r-2 border-pink-500"
                     ></div>
-                    <div class="progress-data">
-                        <span class="font-bold">{{ Eta(now, task.end) }}</span>
+                </div>
+                <div class="relative flex items-center gap-2 px-3 pb-3 pt-4 sm:gap-3 sm:px-4">
+                    <button type="button" class="flex min-w-0 grow items-center gap-2 text-left sm:gap-3" :aria-expanded="isTaskExpanded(task.id)" :aria-controls="'renew-task-details-' + task.id" @click="toggleTaskExpanded(task.id)">
+                        <span class="min-w-0 grow truncate font-bold">{{ task.fname }}</span>
+                        <span class="shrink-0 text-xs sm:text-sm">{{ getPubDate(new Date(task.date * 1000)) }}</span>
+                        <div :class="{ 'shrink-0': true, 'text-green-500': task.status === '成功', 'text-pink-500': task.status !== '成功' }">
+                            <uno-icon v-if="task.status === '成功'" class="i-bi:check-circle-fill" :title="task.status" :aria-label="task.status" />
+                            <uno-icon v-else class="i-bi:exclamation-circle-fill" :title="task.status" :aria-label="task.status" />
+                        </div>
+                    </button>
+                    <div class="flex shrink-0 items-center gap-1">
+                        <Modal class="inline-flex" :title="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'" :aria-label="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'">
+                            <template #default>
+                                <button type="button" class="rounded-lg bg-pink-500 px-2 py-1 text-sm text-gray-100 transition-colors hover:bg-pink-600 dark:hover:bg-pink-400">删除</button>
+                            </template>
+                            <template #container>
+                                <button class="w-full rounded-lg bg-pink-500 px-3 py-1 text-lg text-gray-100 transition-colors hover:bg-pink-600" @click="deleteTask(task.id)">确认删除</button>
+                            </template>
+                        </Modal>
+                        <Modal class="inline-flex" :title="'@' + pidNameKV[task.pid] + ' 吧主考核任务记录'">
+                            <template #default>
+                                <button type="button" class="rounded-lg bg-gray-300 px-2 py-1 text-sm text-gray-900 transition-colors hover:bg-gray-400 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600" title="日志">日志</button>
+                            </template>
+                            <template #container>
+                                <div class="mb-3 rounded-lg bg-gray-300 px-5 py-3 dark:bg-gray-800" v-for="(log_, i) in parseLogs(task.log)" :key="task.pid.toString() + '_' + task.fid + i">
+                                    <h5 class="text-xl font-bold">{{ log_.date }}</h5>
+                                    <div class="grid grid-cols-6">
+                                        <span class="col-span-6 md:col-span-3" v-for="(logValue, logKey) in log_" v-show="logKey !== 'date'" :key="task.id + i + logKey">
+                                            <SvgCheck v-if="logValue === 'done' || logValue === 'skip'" height="1em" width="1em" class="mr-1 inline-block -mt-0.5" />
+                                            <SvgCross v-else height="1em" width="1em" class="mr-1 inline-block -mt-0.5" />
+                                            <span>{{ logName[logKey] + (logValue === 'skip' ? '（跳过）' : '') }}</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </template>
+                        </Modal>
                     </div>
                 </div>
-                <ul class="marker:text-sky-500 list-disc list-inside">
-                    <li>
-                        <!--TODO use portrait-->
-                        <span class="font-bold">吧主账号 : </span><NuxtLink class="font-mono hover:underline underline-offset-1" :to="'https://tieba.baidu.com/home/main?un=' + pidNameKV[task.pid]" target="blank">{{ pidNameKV[task.pid] }}</NuxtLink>
-                    </li>
-                    <li>
-                        <span class="font-bold">执行贴吧 : </span><NuxtLink class="font-mono hover:underline underline-offset-1" :to="'https://tieba.baidu.com/f?ie=utf-8&kw=' + task.fname" target="blank">{{ task.fname }}</NuxtLink>
-                    </li>
-                    <li>
-                        <span class="font-bold">任务帖子 : </span
-                        ><span class="font-mono"
-                            ><NuxtLink class="font-mono underline underline-offset-2" :to="'https://tieba.baidu.com/p/' + task.tid" target="blank">{{ task.tid }}</NuxtLink></span
-                        >
-                    </li>
-                    <li>
-                        <span class="font-bold">上次结果 : </span><span class="font-mono">{{ task.status }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">上次执行 : </span><span class="font-mono">{{ getPubDate(new Date(task.date * 1000)) }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">预计下次检查 : </span><span class="font-mono">{{ getPubDate(new Date((task.date + tasksSettings.action_interval * 24 * 60 * 60) * 1000)) }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">考核截止 : </span
-                        ><NuxtLink class="font-mono hover:underline underline-offset-1" :to="'https://tieba.baidu.com/mo/q/bawu/taskinfoview?tbioswk=1&fid=' + task.fid" target="blank">{{ getPubDate(new Date(task.end * 1000)) }}</NuxtLink>
-                    </li>
-                </ul>
-
-                <hr class="border-gray-400 dark:border-gray-600 my-3" />
-                <Modal class="inline-block mr-1" :title="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'" :aria-label="'确认删除考核任务: ' + task.fname + '@' + pidNameKV[task.pid] + ' ？'">
-                    <template #default>
-                        <button class="bg-pink-500 hover:bg-pink-600 dark:hover:bg-pink-400 rounded-lg px-3 py-1 text-gray-100 transition-colors">删除</button>
-                    </template>
-                    <template #container>
-                        <button class="bg-pink-500 hover:bg-pink-600 px-3 py-1 rounded-lg transition-colors text-gray-100 w-full text-lg" @click="deleteTask(task.id)">确认删除</button>
-                    </template>
-                </Modal>
-                <Modal class="mx-1 inline-block" :title="'@' + pidNameKV[task.pid] + ' 吧主考核任务记录'">
-                    <template #default>
-                        <button class="rounded-lg bg-gray-300 hover:bg-gray-400 dark:bg-gray-700 dark:hover:bg-gray-600 px-3 py-1 text-gray-900 dark:text-gray-100 transition-colors" title="日志">日志</button>
-                    </template>
-                    <template #container>
-                        <div class="rounded-lg bg-gray-300 dark:bg-gray-800 px-5 py-3 mb-3" v-for="(log_, i) in parseLogs(task.log)" :key="task.pid.toString() + '_' + task.fid + i">
-                            <h5 class="font-bold text-xl">{{ log_.date }}</h5>
-                            <div class="grid grid-cols-6">
-                                <span class="col-span-6 md:col-span-3" v-for="(logValue, logKey) in log_" v-show="logKey !== 'date'" :key="task.id + i + logKey">
-                                    <SvgCheck v-if="logValue === 'done' || logValue === 'skip'" height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
-                                    <SvgCross v-else height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
-                                    <span>{{ logName[logKey] + (logValue === 'skip' ? '（跳过）' : '') }}</span>
-                                </span>
-                            </div>
+                <div v-show="isTaskExpanded(task.id)" :id="'renew-task-details-' + task.id" class="px-3 pb-4 sm:px-4">
+                    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300"><span class="font-semibold text-gray-800 dark:text-gray-100">预计剩余：</span>{{ Eta(now, task.end) }}</p>
+                    <dl class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        <div class="min-w-0 rounded-lg bg-gray-100/80 p-3 dark:bg-gray-900/60">
+                            <dt class="mb-1 text-xs text-gray-600 dark:text-gray-400">吧主账号</dt>
+                            <dd class="truncate">
+                                <NuxtLink class="block truncate underline-offset-1 hover:underline" :to="'https://tieba.baidu.com/mo/q/bawu/taskinfoview?tbioswk=1&fid=' + task.fid" target="blank">{{ pidNameKV[task.pid] }}</NuxtLink>
+                            </dd>
                         </div>
-                    </template>
-                </Modal>
+                        <div class="min-w-0 rounded-lg bg-gray-100/80 p-3 dark:bg-gray-900/60">
+                            <dt class="mb-1 text-xs text-gray-600 dark:text-gray-400">任务帖子</dt>
+                            <dd class="truncate">
+                                <NuxtLink class="font-mono hover:underline" :to="'https://tieba.baidu.com/p/' + task.tid" target="blank">{{ task.tid }}</NuxtLink>
+                            </dd>
+                        </div>
+                        <div class="min-w-0 rounded-lg bg-gray-100/80 p-3 dark:bg-gray-900/60">
+                            <dt class="mb-1 text-xs text-gray-600 dark:text-gray-400">预计下次检查</dt>
+                            <dd class="font-mono">{{ getPubDate(new Date((task.date + tasksSettings.action_interval * 24 * 60 * 60) * 1000)) }}</dd>
+                        </div>
+                    </dl>
+                </div>
             </div>
         </template>
     </div>
+    <div class="fixed right-5 2xl:right-[calc(50vw_-_512px_-_2rem_-_1.5rem)] bottom-44" style="z-index: 10000">
+        <Modal title="吧主考核续期设置" aria-label="吧主考核续期设置">
+            <template #default>
+                <button type="button" class="px-3 py-2 cursor-pointer transition-colors duration-150 select-none text-gray-100 bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 rounded-md" aria-label="续期管理设置" title="设置">
+                    <uno-icon class="i-bi:gear-fill" />
+                </button>
+            </template>
+            <template #container>
+                <div class="space-y-4">
+                    <div>
+                        <label for="renew-report-switch" class="mb-1 block">添加到每日报告</label>
+                        <select id="renew-report-switch" v-model="tasksSettings.report_switch" class="form-select w-full rounded-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100">
+                            <option :value="true">添加</option>
+                            <option :value="false">不添加</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="renew-action-interval" class="mb-1 block">检查间隔（天）</label>
+                        <p class="mb-2 text-sm">默认每天检查，适当调大间隔可以避免吧务后台操作记录刷屏</p>
+                        <input
+                            id="renew-action-interval"
+                            type="number"
+                            min="1"
+                            max="29"
+                            class="form-input w-full rounded-xl bg-gray-100 placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark]"
+                            v-model="tasksSettings.action_interval"
+                        />
+                    </div>
+                    <button class="rounded-lg bg-sky-500 px-3 py-1 text-gray-100 transition-colors hover:bg-sky-600 dark:hover:bg-sky-400" @click="saveSettings">保存</button>
+                </div>
+            </template>
+        </Modal>
+    </div>
     <SyncModule :loading="loading" :callback="getRenewTasksList" />
 </template>
-
-<style scoped lang="scss">
-.progress {
-    height: 2em;
-    font-size: 1em;
-    border-radius: 0.375em;
-    position: relative;
-    width: 100%;
-    margin-bottom: 0.375em;
-    & > .progress-data {
-        position: absolute;
-        padding: 0.35em 0.75em;
-        display: flex;
-        justify-content: space-between;
-        width: 100%;
-        height: 100%;
-    }
-    & > .progress-bar {
-        position: absolute;
-        height: 100%;
-        border-radius: 0.375em;
-    }
-    & > .progress-checkpoint {
-        position: absolute;
-        height: 100%;
-        background-color: transparent;
-        border-radius: 0;
-        border-right-width: 3px;
-        border-style: dashed;
-        border-right-color: gray;
-    }
-}
-</style>

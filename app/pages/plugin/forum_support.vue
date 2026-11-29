@@ -55,21 +55,34 @@ watch([accounts, tasksList, list], () => {
 })
 
 const tasksSwitch = ref<boolean>(false)
+const tasksSwitchLoading = ref<boolean>(false)
 
 const updateTasksSwitch = () => {
+    if (tasksSwitchLoading.value) {
+        return
+    }
+    tasksSwitchLoading.value = true
     Request(store.basePath + '/plugins/ver4_rank/switch', {
         headers: {
             Authorization: store.authorization
         },
         method: 'POST'
-    }).then((res) => {
-        if (res.code !== 200) {
-            Notice(res.message, 'error')
-            return
-        }
-        tasksSwitch.value = res.data
-        //console.log(res)
     })
+        .then((res) => {
+            if (res.code !== 200) {
+                Notice(res.message, 'error')
+                return
+            }
+            tasksSwitch.value = res.data
+            //console.log(res)
+        })
+        .catch((e) => {
+            console.error(e)
+            Notice('加载开关：' + e.toString(), 'error')
+        })
+        .finally(() => {
+            tasksSwitchLoading.value = false
+        })
 }
 
 const saveSettings = () => {
@@ -325,15 +338,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="px-3 py-2">
-        <h3 class="text-2xl mb-4">设置</h3>
-        <button :class="{ 'bg-sky-500': !tasksSwitch, 'bg-pink-500': tasksSwitch, 'rounded-lg': true, 'px-3': true, 'py-1': true, 'text-gray-100': true, 'transition-colors': true }" @click="updateTasksSwitch">
-            {{ tasksSwitch ? '已开启助攻' : '已停止助攻' }}
-        </button>
-    </div>
-
-    <div class="px-3 py-2">
-        <h4 class="text-xl">任务列表</h4>
+    <div class="px-3 pt-2 pb-12">
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="text-xl">助攻列表</h3>
+            <PluginToggle :checked="tasksSwitch" active-text="名人助攻已开启" inactive-text="名人助攻已停止" active-aria-label="停止助攻任务" inactive-aria-label="开启助攻任务" :disabled="tasksSwitchLoading" @click="updateTasksSwitch" />
+        </div>
 
         <div class="my-5 grid grid-cols-6 gap-2 max-w-[48em]">
             <Modal class="col-span-6 sm:col-span-3 lg:col-span-1" title="编辑名人堂任务">
@@ -441,42 +450,43 @@ onMounted(() => {
             </Modal>
         </div>
 
-        <div v-if="loadingSettings" class="w-full h-32 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
+        <div v-if="loadingSettings" class="grid grid-cols-12 gap-2 mt-2">
+            <div v-for="i in 3" :key="i" class="col-span-12 h-14 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
+        </div>
         <template v-else>
-            <div class="border-4 border-gray-400 dark:border-gray-700 rounded-xl p-5 my-3" v-for="task in tasksList" :key="task.id">
-                <ul class="marker:text-sky-500 list-disc list-inside">
-                    <li>
-                        <span class="font-bold">序号 : </span><span class="font-mono">{{ task.id }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">贴吧账号 : </span><span class="font-mono">{{ pidNameKV[task.pid] }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">贴吧 : </span><NuxtLink class="font-mono hover:underline underline-offset-1" :to="'https://tieba.baidu.com/f?ie=utf-8&kw=' + task.tieba" target="blank">{{ task.tieba }}</NuxtLink>
-                    </li>
-                    <li>
-                        <span class="font-bold">名人 : </span><span class="font-mono">{{ task.name }}</span>
-                    </li>
-                    <li>
-                        <span class="font-bold">上次执行 : </span><span class="font-mono">{{ getPubDate(new Date(task.date * 1000)) }}</span>
-                    </li>
-                </ul>
-
-                <hr class="border-gray-400 dark:border-gray-600 my-2" />
-
-                <Modal class="mr-1 inline-block" :title="'@' + pidNameKV[task.pid] + ' 名人堂助攻 ' + task.name + ' 记录'">
-                    <template #default>
-                        <button class="rounded-lg bg-gray-300 hover:bg-gray-400 dark:bg-gray-700 dark:hover:bg-gray-600 px-3 py-1 text-gray-900 dark:text-gray-100 transition-colors" title="日志">日志</button>
-                    </template>
-                    <template #container>
-                        <div class="rounded-lg bg-gray-300 dark:bg-gray-800 px-5 py-3 mb-3" v-for="(log_, i) in parseLogs(task.log)" :key="task.id + i">
-                            <h5 class="font-bold text-xl">{{ log_.date }}</h5>
-                            <SvgCheck v-if="log_.code === '0'" height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
-                            <SvgCross v-else height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
-                            <span>{{ log_.msg }}</span>
+            <div class="w-full mt-2">
+                <div v-for="task in tasksList" :key="task.id" class="flex items-center justify-between gap-3 rounded-xl bg-gray-200 px-3 py-2 my-2 dark:bg-gray-800">
+                    <div class="min-w-0">
+                        <NuxtLink class="block truncate font-medium hover:underline underline-offset-2" :title="task.tieba + '吧'" :to="'https://tieba.baidu.com/f?ie=utf-8&kw=' + task.tieba" target="blank"> {{ task.tieba }}吧 </NuxtLink>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-600 dark:text-gray-400">
+                            <span class="truncate">{{ pidNameKV[task.pid] }}</span>
+                            <span class="text-gray-400 dark:text-gray-500">/</span>
+                            <span class="truncate">{{ task.name }}</span>
+                            <span class="text-gray-400 dark:text-gray-500">/</span>
+                            <span class="whitespace-nowrap">上次执行：{{ getPubDate(new Date(task.date * 1000)) }}</span>
                         </div>
-                    </template>
-                </Modal>
+                    </div>
+
+                    <Modal class="shrink-0" :title="'@' + pidNameKV[task.pid] + ' 名人堂助攻 ' + task.name + ' 记录'">
+                        <template #default>
+                            <button
+                                class="h-9 rounded-full bg-gray-300 px-3 text-sm text-gray-900 transition-colors hover:bg-gray-400 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+                                title="日志"
+                                :aria-label="'查看' + task.tieba + '吧助攻日志'"
+                            >
+                                日志
+                            </button>
+                        </template>
+                        <template #container>
+                            <div class="rounded-lg bg-gray-300 dark:bg-gray-800 px-5 py-3 mb-3" v-for="(log_, i) in parseLogs(task.log)" :key="task.id + i">
+                                <h5 class="font-bold text-xl">{{ log_.date }}</h5>
+                                <SvgCheck v-if="log_.code === '0'" height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
+                                <SvgCross v-else height="1em" width="1em" class="inline-block -mt-0.5 mr-1" />
+                                <span>{{ log_.msg }}</span>
+                            </div>
+                        </template>
+                    </Modal>
+                </div>
             </div>
         </template>
     </div>

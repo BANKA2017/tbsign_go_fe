@@ -10,6 +10,7 @@ const pidNameKV = computed(() => store.pidNameKV)
 
 const activePID = ref<number>(0)
 const lotterySwitch = ref<boolean>(false)
+const lotterySwitchLoading = ref<boolean>(false)
 const lotteryLogs = ref<any[]>([])
 
 watch(accounts, () => {
@@ -23,19 +24,31 @@ const activeLogs = computed(() => {
 })
 
 const updateTasksSwitch = () => {
+    if (lotterySwitchLoading.value) {
+        return
+    }
+    lotterySwitchLoading.value = true
     Request(store.basePath + '/plugins/ver4_lottery/switch', {
         headers: {
             Authorization: store.authorization
         },
         method: 'POST'
-    }).then((res) => {
-        if (res.code !== 200) {
-            Notice(res.message, 'error')
-            return
-        }
-        lotterySwitch.value = res.data
-        //console.log(res)
     })
+        .then((res) => {
+            if (res.code !== 200) {
+                Notice(res.message, 'error')
+                return
+            }
+            lotterySwitch.value = res.data
+            //console.log(res)
+        })
+        .catch((e) => {
+            console.error(e)
+            Notice('加载开关：' + e.toString(), 'error')
+        })
+        .finally(() => {
+            lotterySwitchLoading.value = false
+        })
 }
 
 const loadingLogs = ref<boolean>(false)
@@ -81,23 +94,19 @@ onMounted(() => {
 
 <template>
     <div class="px-3 py-2">
-        <h3 class="text-2xl mb-4">设置</h3>
-        <button :class="{ 'bg-sky-500': !lotterySwitch, 'bg-pink-500': lotterySwitch, 'rounded-lg': true, 'px-3': true, 'py-1': true, 'text-gray-100': true, 'transition-colors': true }" @click="updateTasksSwitch">
-            {{ lotterySwitch ? '已开启抽奖' : '已停止抽奖' }}
-        </button>
-    </div>
-
-    <div class="px-3 py-2">
-        <h4 class="text-xl">最近 30 天抽奖记录</h4>
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="text-xl">近 30 天抽奖记录</h3>
+            <PluginToggle :checked="lotterySwitch" active-text="商城抽奖已开启" inactive-text="商城抽奖已停止" active-aria-label="停止自动抽奖" inactive-aria-label="开启自动抽奖" :disabled="lotterySwitchLoading" @click="updateTasksSwitch" />
+        </div>
         <select id="pid-to-knows-lottery" v-model="activePID" class="bg-gray-200 dark:bg-gray-900 dark:text-gray-100 form-select w-full md:w-auto block my-3 rounded-xl">
             <option v-for="(name, pid) in pidNameKV" :key="pid" :value="Number(pid)">{{ name }}</option>
         </select>
 
         <div v-if="loadingLogs">
-            <div v-for="i in [1, 2, 3]" class="w-full h-12 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse my-2"></div>
+            <div v-for="i in 3" :key="i" class="w-full h-12 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse my-2"></div>
         </div>
         <template v-else>
-            <div class="bg-gray-300 dark:bg-gray-700 rounded-xl p-3 my-2 grid grid-cols-3 gap-2" v-for="log in activeLogs" :key="log.id">
+            <div class="bg-gray-200 dark:bg-gray-800 rounded-xl p-3 my-2 grid grid-cols-3 gap-2" v-for="log in activeLogs" :key="log.id">
                 <div class="col-span-3 md:col-span-1 flex">
                     <SvgCheck class="inline-block" height="1.5rem" width="1.2rem" v-if="log.result === ''" />
                     <SvgCross class="inline-block" height="1.5rem" width="1.2rem" v-else />

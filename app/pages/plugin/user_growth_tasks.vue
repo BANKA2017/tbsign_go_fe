@@ -292,73 +292,76 @@ onMounted(() => {
             <h4 class="my-2 text-xl">任务类型</h4>
             <ul class="my-2 text-sm col-span-2 md:col-span-1 marker:text-pink-500 list-disc list-inside">
                 <li>默认只做签到任务，选中日常任务时必须选中签到任务</li>
-                <li>完成印记任务有可能会导致账号的 IP 归属地变为签到服务器所在地</li>
+                <li>完成印记任务会将账号的 IP 归属地变为签到服务器所在地</li>
+                <li>完成印记任务会分配贴吧 UID</li>
                 <li>完成特殊任务后可能会被风控系统禁止参加某些活动</li>
                 <li>自定义任务不会确认是否完成，任务列表中的同名任务会覆盖自定义任务</li>
             </ul>
 
             <div class="space-y-2 mb-4">
-                <div v-for="(_, key) in flagsSetting" :key="key">
+                <div v-for="(_, key) in flagsSetting" :key="key" class="flex items-center gap-2">
                     <label class="flex items-center gap-2" :for="'flags-' + key">
                         <input type="checkbox" :id="'flags-' + key" :disabled="key === 'sign' && flagsSetting.daily?.value" class="form-checkbox bg-gray-100 dark:bg-gray-800 dark:checked:bg-blue-500" v-model="flagsSetting[key].value" />
                         <span>
                             {{ flagsSetting[key].name }}
                             <SvgPushPin v-if="key === 'icon'" height="1.2em" width="1.2em" class="inline-block -mt-0.5" />
-                            <SvgPencil v-else-if="key === 'custom'" height="1.2em" width="1.2em" class="inline-block -mt-0.5" />
                         </span>
                     </label>
+
+                    <Modal v-if="key === 'custom'" class="inline-block" title="编辑自定义任务" aria-label="编辑自定义任务">
+                        <template #default>
+                            <SvgPencil role="button" height="1.2em" width="1.2em" class="inline-block -mt-0.5 border-b border-dotted cursor-pointer" />
+                        </template>
+                        <template #container>
+                            <div v-if="Object.keys(settings.ext_tasks).length > 0" class="space-y-2">
+                                <div v-for="(_, act_type) in settings.ext_tasks" :key="act_type" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg bg-gray-300 p-3 dark:bg-gray-800">
+                                    <div class="min-w-0 break-all text-sm"><span class="font-mono">ActType: </span>{{ act_type }}</div>
+                                    <button
+                                        type="button"
+                                        class="rounded-full text-pink-500 transition-colors hover:text-pink-600"
+                                        :aria-label="'删除 ' + act_type"
+                                        @click="
+                                            () => {
+                                                delete settings.ext_tasks[act_type]
+                                            }
+                                        "
+                                    >
+                                        <uno-icon class="i-bi:x-circle-fill" style="width: 1.25em; height: 1.25em" />
+                                    </button>
+                                    <div class="col-span-2 flex min-w-0 items-center gap-2">
+                                        <label :for="'act-type-name-' + act_type" class="font-mono text-sm">Name</label>
+                                        <input :id="'act-type-name-' + act_type" class="form-input min-w-0 grow rounded-lg bg-gray-200 text-sm dark:bg-gray-900" type="text" v-model="settings.ext_tasks[act_type]" placeholder="Name" />
+                                    </div>
+                                </div>
+                                <hr class="border-gray-400 dark:border-gray-600" />
+                            </div>
+
+                            <div class="mb-2 flex w-full rounded-lg">
+                                <input type="text" class="form-input min-w-0 grow rounded-l-lg bg-gray-200 dark:bg-gray-900 text-sm" v-model="extTaskActType" placeholder="ActType" />
+                                <button
+                                    type="button"
+                                    class="rounded-r-lg bg-sky-500 px-3 py-1 text-gray-100 transition-colors text-sm hover:bg-sky-600 dark:hover:bg-sky-400"
+                                    @click="
+                                        () => {
+                                            settings.ext_tasks[extTaskActType] = ''
+                                            extTaskActType = ''
+                                        }
+                                    "
+                                >
+                                    添加
+                                </button>
+                            </div>
+
+                            <p class="text-sm leading-5">
+                                <span class="break-all rounded bg-gray-800 px-1.5 py-0.5 font-mono text-gray-100 select-all">ActType</span>
+                                和
+                                <span class="break-all rounded bg-gray-800 px-1.5 py-0.5 font-mono text-gray-100 select-all">Name</span>
+                                请自行查找，空白键值会被清理
+                            </p>
+                        </template>
+                    </Modal>
                 </div>
             </div>
-
-            <Modal class="inline-block mr-1 mb-3" title="编辑自定义任务" aria-label="编辑自定义任务">
-                <template #default>
-                    <button class="bg-pink-500 hover:bg-pink-600 dark:hover:bg-pink-400 rounded-lg px-3 py-1 text-gray-100 transition-colors text-sm">编辑自定义任务</button>
-                </template>
-                <template #container>
-                    <div v-if="Object.keys(settings.ext_tasks).length > 0">
-                        <div v-for="(v, act_type) in settings.ext_tasks" :key="act_type" class="rounded-lg bg-gray-300 dark:bg-gray-800 px-5 py-3 mb-3 relative">
-                            <label :for="'act-type-name-' + act_type" class="mb-2 font-mono">ActType: {{ act_type }}</label>
-                            <p class="w-full mb-2">
-                                <span class="font-mono">Name: </span><input :id="'act-type-name-' + act_type" class="form-input bg-gray-200 dark:bg-gray-900 rounded-xl text-sm" type="text" v-model="settings.ext_tasks[act_type]" placeholder="Name" />
-                            </p>
-                            <button
-                                class="text-pink-500 hover:text-pink-600 absolute right-3 top-3 rounded-full transition-colors"
-                                @click="
-                                    () => {
-                                        delete settings.ext_tasks[act_type]
-                                    }
-                                "
-                            >
-                                <uno-icon class="i-bi:x-circle-fill" style="width: 1.5em; height: 1.5em" />
-                            </button>
-                        </div>
-
-                        <hr class="border-gray-400 dark:border-gray-600 my-3" />
-                    </div>
-
-                    <div class="flex w-full rounded-xl mb-3">
-                        <input type="text" class="form-input bg-gray-200 dark:bg-gray-900 grow rounded-l-xl" v-model="extTaskActType" placeholder="ActType" />
-                        <button
-                            class="bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 text-gray-100 px-3 py-1 transition-colors rounded-r-xl"
-                            @click="
-                                () => {
-                                    settings.ext_tasks[extTaskActType] = ''
-                                    extTaskActType = ''
-                                }
-                            "
-                        >
-                            添加
-                        </button>
-                    </div>
-
-                    <ul class="mt-2 col-span-2 md:col-span-1 marker:text-pink-500 list-disc list-inside">
-                        <li>
-                            <span class="break-all font-mono mr-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">ActType</span>和<span class="break-all font-mono mx-2 text-gray-100 bg-gray-800 py-1 px-2 rounded-lg select-all">Name</span
-                            >请自行查找，空白键值会被清理
-                        </li>
-                    </ul>
-                </template>
-            </Modal>
         </div>
 
         <button class="bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 rounded-lg px-3 py-1 text-gray-100 transition-colors" @click="saveSettings">保存</button>
@@ -368,15 +371,21 @@ onMounted(() => {
         <h4 class="text-lg">任务列表</h4>
 
         <div class="marker:text-sky-500 my-5" v-if="Object.keys(canSelectPIDList).length">
-            <label for="pid-to-add">添加</label>
-            <select id="pid-to-add" v-model="selectedPID" class="bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-select rounded-xl block w-full my-3">
-                <option v-for="(name, pid) in canSelectPIDList" :key="pid" :value="pid">{{ name }}</option>
-            </select>
-
-            <button class="px-3 py-1 rounded-lg my-2 bg-sky-500 text-gray-100" @click="addTask">保存</button>
+            <label for="pid-to-add" class="mb-2 block">添加账号</label>
+            <div class="flex items-center">
+                <select id="pid-to-add" v-model="selectedPID" class="form-select min-w-0 grow rounded-l-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100">
+                    <option v-for="(name, pid) in canSelectPIDList" :key="pid" :value="pid">{{ name }}</option>
+                </select>
+                <button
+                    class="shrink-0 rounded-r-xl bg-sky-500 px-3 py-2 text-gray-100 transition-colors hover:bg-sky-600 dark:hover:bg-sky-400 border border-sky-500 dark:border-sky-400 hover:border-sky-600 dark:hover:border-sky-400"
+                    @click="addTask"
+                >
+                    保存
+                </button>
+            </div>
         </div>
 
-        <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
+        <div v-if="loadingTasks" class="w-full h-32 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
         <template v-else>
             <div class="border-4 border-gray-400 dark:border-gray-700 rounded-xl p-5 my-3 relative" v-for="task in tasksList" :key="task.id">
                 <div class="2xs:absolute right-4 top-4">

@@ -240,21 +240,34 @@ onBeforeUnmount(() => {
 })
 
 const tasksSwitch = ref<boolean>(false)
+const tasksSwitchLoading = ref<boolean>(false)
 
 const updateTasksSwitch = () => {
+    if (tasksSwitchLoading.value) {
+        return
+    }
+    tasksSwitchLoading.value = true
     Request(store.basePath + '/plugins/ver4_ban/switch', {
         headers: {
             Authorization: store.authorization
         },
         method: 'POST'
-    }).then((res) => {
-        if (res.code !== 200) {
-            Notice(res.message, 'error')
-            return
-        }
-        tasksSwitch.value = res.data
-        //console.log(res)
     })
+        .then((res) => {
+            if (res.code !== 200) {
+                Notice(res.message, 'error')
+                return
+            }
+            tasksSwitch.value = res.data
+            //console.log(res)
+        })
+        .catch((e) => {
+            console.error(e)
+            Notice('加载开关：' + e.toString(), 'error')
+        })
+        .finally(() => {
+            tasksSwitchLoading.value = false
+        })
 }
 
 const loadingList = ref<boolean>(false)
@@ -344,22 +357,10 @@ const banPortraitListPlaceholder = '输入待封禁的用户的 Portrait，一�
 
 <template>
     <div class="px-3 py-2">
-        <h3 class="text-2xl mb-4">设置</h3>
-
-        <button :class="{ 'bg-sky-500': !tasksSwitch, 'bg-pink-500': tasksSwitch, 'rounded-lg': true, 'px-3': true, 'py-1': true, 'text-gray-100': true, 'transition-colors': true }" @click="updateTasksSwitch">
-            {{ tasksSwitch ? '已开启循环封禁' : '已停止循环封禁' }}
-        </button>
-
-        <div class="my-5">
-            <h4 class="my-2 text-xl">封禁理由</h4>
-            <input type="text" v-model="settings.reason" class="bg-gray-100 dark:bg-gray-900 dark:text-gray-100 form-input w-full rounded-xl" />
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <h3 class="text-xl">任务列表 ({{ tasksList.length }}/{{ limit }})</h3>
+            <PluginToggle :checked="tasksSwitch" active-text="循环封禁已开启" inactive-text="循环封禁已停止" active-aria-label="停止循环封禁" inactive-aria-label="开启循环封禁" :disabled="tasksSwitchLoading" @click="updateTasksSwitch" />
         </div>
-
-        <button class="bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 transition-colors rounded-lg px-3 py-1 text-gray-100" @click="saveSettings">保存</button>
-    </div>
-
-    <div class="px-3 py-2">
-        <h4 class="text-xl">任务列表 ({{ tasksList.length }}/{{ limit }})</h4>
 
         <p v-show="tasksList.length >= limit" class="text-sm">注：任务数已达到或超出上限</p>
 
@@ -432,7 +433,7 @@ const banPortraitListPlaceholder = '输入待封禁的用户的 Portrait，一�
                 </template>
             </Modal>
         </div>
-        <div v-if="loadingList" class="w-full h-32 rounded-xl bg-gray-300 dark:bg-gray-700 animate-pulse"></div>
+        <div v-if="loadingList" class="w-full h-32 rounded-xl bg-gray-200 dark:bg-gray-800 animate-pulse"></div>
         <template v-else>
             <div class="border-4 border-gray-400 dark:border-gray-700 rounded-xl p-5 my-3" v-for="task in tasksList" :key="task.pid.toString() + '_' + task.portrait + '_' + task.fname">
                 <ul class="marker:text-sky-500 list-disc list-inside">
@@ -489,6 +490,24 @@ const banPortraitListPlaceholder = '输入待封禁的用户的 Portrait，一�
                 </Modal>
             </div>
         </template>
+    </div>
+    <div class="fixed right-5 2xl:right-[calc(50vw_-_512px_-_2rem_-_1.5rem)] bottom-44" style="z-index: 10000">
+        <Modal title="循环封禁设置" aria-label="循环封禁设置">
+            <template #default>
+                <button type="button" class="px-3 py-2 cursor-pointer transition-colors duration-150 select-none text-gray-100 bg-sky-500 hover:bg-sky-600 dark:hover:bg-sky-400 rounded-md" aria-label="循环封禁设置" title="设置">
+                    <uno-icon class="i-bi:gear-fill" />
+                </button>
+            </template>
+            <template #container>
+                <div class="space-y-4">
+                    <div>
+                        <label for="loop-ban-reason" class="mb-1 block">封禁理由</label>
+                        <input id="loop-ban-reason" type="text" v-model="settings.reason" class="form-input w-full rounded-xl bg-gray-100 dark:bg-gray-900 dark:text-gray-100" />
+                    </div>
+                    <button class="rounded-lg bg-sky-500 px-3 py-1 text-gray-100 transition-colors hover:bg-sky-600 dark:hover:bg-sky-400" @click="saveSettings">保存</button>
+                </div>
+            </template>
+        </Modal>
     </div>
     <SyncModule :loading="loading" :callback="getLoopBanList" />
 </template>
