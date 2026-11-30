@@ -75,10 +75,10 @@ const refreshPage = () => {
                 <uno-icon class="i-bi:check-circle-fill text-sm" title="当前运行版本" aria-label="当前运行版本" />
             </div>
             <div class="whitespace-nowrap text-left text-sm lg:flex-1 lg:text-right">{{ getPubDate(new Date(item.created_at)) }}</div>
-            <div :class="['flex justify-start gap-2 text-sm lg:justify-end', { 'lg:mr-8': isCurrent }]">
-                <Modal :title="'软件更新: ' + targetVersion" :aria-label="'软件更新: ' + targetVersion" v-if="!isCurrent">
+            <div class="flex justify-start gap-2 text-sm lg:justify-end">
+                <Modal :title="'软件更新: ' + targetVersion" :aria-label="'软件更新: ' + targetVersion">
                     <template #default>
-                        <button class="rounded-lg bg-pink-500 px-3 py-1 text-sm text-gray-100 transition-colors hover:bg-pink-600 dark:hover:bg-pink-400" title="安装" aria-label="安装">安装</button>
+                        <button class="rounded-lg bg-pink-500 px-3 py-1 text-sm text-gray-100 transition-colors hover:bg-pink-600 dark:hover:bg-pink-400" title="安装" aria-label="安装">{{ isCurrent ? '重装' : '安装' }}</button>
                     </template>
                     <template #container>
                         <div v-if="flowStep === 0">
