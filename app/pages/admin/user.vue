@@ -308,7 +308,7 @@ onMounted(() => {
             <option v-for="(_, i) in new Array(Math.ceil(total / count))" :key="'page-' + i" :value="i + 1">{{ i + 1 }} 页</option>
         </select>
         <div class="grid grid-cols-2 mx-3 gap-2">
-            <div v-for="(listItem, index) in list" :key="listItem.id" class="bg-gray-200 dark:bg-gray-700 rounded-xl p-3 col-span-2 lg:col-span-1">
+            <div v-for="(listItem, index) in list" :key="listItem.id" class="bg-gray-200 dark:bg-gray-800 rounded-xl p-3 col-span-2 lg:col-span-1">
                 <div class="flex flex-col mb-2">
                     <div class="ml-2 inline-block grow truncate font-bold">
                         <span v-if="listItem.role === 'vip'" class="px-2 rounded bg-yellow-400 dark:bg-yellow-600 text-gray-900 text-sm">VIP</span>
@@ -324,7 +324,7 @@ onMounted(() => {
                         <div class="dark:text-gray-100 border-l-4 border-l-green-600 dark:border-l-green-800 px-3 py-0.5 mx-1 uppercase font-bold text-sm mb-1">成功: {{ listItem.checkin_success }}</div>
                         <div class="dark:text-gray-100 border-l-4 border-l-pink-600 dark:border-l-pink-800 px-3 py-0.5 mx-1 uppercase font-bold text-sm mb-1">失败: {{ listItem.checkin_failed }}</div>
                         <div class="dark:text-gray-100 border-l-4 border-l-orange-600 dark:border-l-orange-800 px-3 py-0.5 mx-1 uppercase font-bold text-sm mb-1">待签: {{ listItem.checkin_waiting }}</div>
-                        <div class="dark:text-gray-100 border-l-4 border-l-gray-600 dark:border-l-gray-800 px-3 py-0.5 mx-1 uppercase font-bold text-sm">忽略: {{ listItem.checkin_ignore }}</div>
+                        <div class="dark:text-gray-100 border-l-4 border-l-gray-600 dark:border-l-gray-700 px-3 py-0.5 mx-1 uppercase font-bold text-sm">忽略: {{ listItem.checkin_ignore }}</div>
                     </div>
 
                     <div class="col-span-1 gap-1 mb-2">

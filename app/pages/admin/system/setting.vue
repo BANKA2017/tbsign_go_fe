@@ -50,7 +50,7 @@ const settingsGroup = ref<{
         name: '签到',
         data: {
             sign_mode: '签到模式',
-            sign_hour: '下个整点签到 (-1 为 0 时开始签到，以此类推)',
+            sign_hour: '开始签到时间',
             cron_limit: '单次单账号签到贴吧数量 (单次签到行为贴吧数量上限为 此值*3)',
             sign_sleep: '签到时间间隔 (ms)',
             sign_multith: '同时签到 Goroutine 数 (默认 10)',
@@ -349,6 +349,15 @@ onMounted(() => {
                                 </select>
                                 <select
                                     :id="'input-' + key"
+                                    v-else-if="key === 'sign_hour'"
+                                    class="form-select placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
+                                    v-model="serverSettings[key]"
+                                >
+                                    <option v-for="h in 24" :key="h" :value="h - 2">{{ h - 1 }}:00</option>
+                                    <option :value="23">禁用签到</option>
+                                </select>
+                                <select
+                                    :id="'input-' + key"
                                     v-else-if="['enable_reg', 'ver4_ban_break_check', 'go_export_personal_data', 'go_import_personal_data'].includes(key)"
                                     class="form-select placeholder-slate-400 contrast-more:border-slate-400 contrast-more:placeholder-slate-500 w-full bg-gray-100 dark:bg-gray-900 dark:text-gray-100 rounded-xl"
                                     v-model="serverSettings[key]"
@@ -412,7 +421,7 @@ onMounted(() => {
                                 />
                                 <input
                                     :id="'input-' + key"
-                                    v-else-if="['sign_hour', 'go_daily_report_hour'].includes(key)"
+                                    v-else-if="['go_daily_report_hour'].includes(key)"
                                     type="number"
                                     min="-1"
                                     max="23"
