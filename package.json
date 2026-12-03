@@ -21,27 +21,27 @@
         "@pinia/nuxt": "^1.0.3",
         "@unocss/nuxt": "^66.13.0",
         "@unocss/preset-icons": "^66.13.0",
-        "@vueuse/core": "^15.0.0",
-        "@vueuse/nuxt": "^15.0.0",
+        "@vueuse/core": "^15.1.0",
+        "@vueuse/nuxt": "^15.1.0",
         "noty": "^3.2.0-beta-deprecated",
-        "nuxt": "4.6.4",
-        "vue": "^3.5.45",
-        "vue-router": "^5.5.1",
+        "nuxt": "4.7.1",
+        "vue": "^3.5.47",
+        "vue-router": "^5.6.1",
         "vue-virtual-scroller": "^3.0.5"
     },
     "devDependencies": {
         "@nuxt/types": "^2.18.1",
         "@tailwindcss/forms": "^0.5.11",
-        "@types/node": "^26.6.6",
-        "autoprefixer": "^10.6.2",
+        "@types/node": "^26.6.11",
+        "autoprefixer": "^10.7.1",
         "pinia": "^4.1.0",
-        "postcss": "^8.5.33",
-        "prettier": "^3.10.1",
+        "postcss": "^8.5.34",
+        "prettier": "^3.10.2",
         "sass": "^1.108.2",
         "tailwindcss": "^3.4.19",
-        "terser": "^5.51.2",
+        "terser": "^5.51.4",
         "unocss": "^66.13.0",
-        "webpack": "^5.112.2"
+        "webpack": "^5.113.0"
     },
     "packageManager": "yarn@4.11.0"
 }
