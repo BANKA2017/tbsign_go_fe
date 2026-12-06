@@ -287,11 +287,11 @@ function getLines(text, line: number = 0, split: string = '\n') {
     return text.substring(0, pos)
 }
 
-const parseLogs = (log_: string = '') => {
+const parseLogs = (log_: string = '', latest = false) => {
     if (!log_) {
         return []
     }
-    return getLines(log_, 30, '<br/>')
+    return getLines(log_, latest ? 2 : 30, '<br/>')
         .split('<br/>')
         .map((log) => {
             if (!log || log?.length < 11) {
@@ -456,7 +456,14 @@ onMounted(() => {
             <div class="w-full mt-2">
                 <div v-for="task in tasksList" :key="task.id" class="flex items-center justify-between gap-3 rounded-xl bg-gray-200 px-3 py-2 my-2 dark:bg-gray-800">
                     <div class="min-w-0">
-                        <NuxtLink class="block truncate font-medium hover:underline underline-offset-2" :title="task.tieba + '吧'" :to="'https://tieba.baidu.com/f?ie=utf-8&kw=' + task.tieba" target="blank"> {{ task.tieba }}吧 </NuxtLink>
+                        <NuxtLink class="block truncate font-medium hover:underline underline-offset-2" :title="task.tieba + '吧'" :to="'https://tieba.baidu.com/f?ie=utf-8&kw=' + task.tieba" target="blank">
+                            {{ task.tieba }}吧
+                            <span v-if="task.log"
+                                ><span v-if="parseLogs(task.log, true)?.[0]?.code === '0'" class="text-green-500 inline-block">
+                                    <uno-icon class="i-bi:check-circle-fill" style="width: 0.75rem; height: 0.75rem" />
+                                </span>
+                                <span v-else class="text-pink-500 inline-block"> <uno-icon class="i-bi:exclamation-circle-fill" style="width: 0.75rem; height: 0.75rem" /> </span></span
+                        ></NuxtLink>
                         <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-600 dark:text-gray-400">
                             <span class="truncate">{{ pidNameKV[task.pid] }}</span>
                             <span class="text-gray-400 dark:text-gray-500">/</span>
