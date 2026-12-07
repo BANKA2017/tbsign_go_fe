@@ -816,7 +816,7 @@ const resetPluginStatus = () => {
 
     const pid = Number(resetPid.value)
 
-    if (pid < 0 || !pidNameKV.value[pid.toString()]) {
+    if (pid < 0 || (pid > 0 && !pidNameKV.value[pid.toString()])) {
         Notice('账号不存在', 'error')
         return
     }
