@@ -740,16 +740,36 @@ const qrLoginData = reactive<{
     sign: string
     imgurl: string
     done: boolean
+    depth: number
+    message: string
+    scanned: boolean
+    cancelToken: AbortController | null
 }>({
     sign: '',
     imgurl: '',
-    done: false
+    done: false,
+    depth: 0,
+    message: '',
+    scanned: false,
+    cancelToken: null
 })
 
+const cancelQRLogin = () => {
+    qrLoginData.cancelToken?.abort()
+    qrLoginData.cancelToken = null
+    qrLoginData.done = true
+}
+
 const getQRCode = () => {
+    cancelQRLogin()
+    const cancelToken = new AbortController()
+    qrLoginData.cancelToken = cancelToken
+    qrLoginData.done = false
     qrLoginData.sign = ''
     qrLoginData.imgurl = ''
-    qrLoginData.done = false
+    qrLoginData.depth = 0
+    qrLoginData.message = ''
+    qrLoginData.scanned = false
     Request(store.basePath + '/account/qrcode', {
         headers: {
             Authorization: store.authorization
@@ -764,25 +784,62 @@ const getQRCode = () => {
             qrLoginData.sign = res.data?.sign
             qrLoginData.imgurl = res.data?.imgurl
             //console.log(res)
+            if (!cancelToken.signal.aborted && qrLoginData.cancelToken === cancelToken) {
+                submitQRLogin(cancelToken)
+            }
         })
         .catch((e) => {
-            qrLoginData.done = true
+            if (qrLoginData.cancelToken === cancelToken) {
+                qrLoginData.done = true
+            }
         })
 }
 
-const submitQRLogin = () => {
+const submitQRLogin = (cancelToken: AbortController) => {
+    if (cancelToken.signal.aborted || qrLoginData.cancelToken !== cancelToken) {
+        return
+    }
+
+    if (qrLoginData.depth >= 20) {
+        qrLoginData.sign = ''
+        qrLoginData.imgurl = ''
+        qrLoginData.done = true
+        qrLoginData.depth = 0
+        qrLoginData.message = '已超时'
+        qrLoginData.scanned = false
+        return
+    }
+
     Request(store.basePath + '/account/qrlogin', {
         headers: {
             Authorization: store.authorization,
             'Content-Type': 'application/x-www-form-urlencoded'
         },
         method: 'POST',
+        signal: cancelToken.signal,
         body: new URLSearchParams({
             sign: qrLoginData.sign
         })
     })
         .then((res) => {
+            if (res.code === 100) {
+                switch (String(res.data)) {
+                    case 'keep':
+                        // donothing
+                        break
+                    case 'wait_scan':
+                        qrLoginData.scanned = false
+                        break
+                    case 'wait_confirm':
+                        qrLoginData.scanned = true
+                        break
+                }
+                return
+            }
+
             qrLoginData.done = true
+            qrLoginData.sign = ''
+            qrLoginData.imgurl = ''
             //console.log(res)
             if (res.code === 201) {
                 Notice('已添加 @' + res.data?.name || res.data?.portrait, 'success')
@@ -808,7 +865,21 @@ const submitQRLogin = () => {
             }
         })
         .catch((e) => {
+            if (qrLoginData.cancelToken === cancelToken) {
+                qrLoginData.message = '已取消'
+            } else {
+                qrLoginData.message = e.toString()
+            }
+
             qrLoginData.done = true
+            qrLoginData.sign = ''
+            qrLoginData.imgurl = ''
+        })
+        .finally(() => {
+            if (!qrLoginData.done && !cancelToken.signal.aborted && qrLoginData.cancelToken === cancelToken) {
+                qrLoginData.depth += 1
+                submitQRLogin(cancelToken)
+            }
         })
 }
 
@@ -923,7 +994,7 @@ onMounted(() => {
         </p>
     </div>
     <div class="my-5 grid grid-cols-6 gap-2 max-w-[48em]">
-        <Modal class="col-span-6 xs:col-span-3 lg:col-span-1" title="添加贴吧账号" aria-label="添加贴吧账号">
+        <Modal class="col-span-6 xs:col-span-3 lg:col-span-1" title="添加贴吧账号" aria-label="添加贴吧账号" @active-callback="(active) => !active && cancelQRLogin()">
             <template #default>
                 <button class="w-full rounded-2xl border-2 border-gray-300 hover:bg-gray-300 px-4 py-1 hover:text-black transition-colors" title="扫码登录并更新或添加贴吧账号" aria-label="扫码登录并更新或添加贴吧账号" @click="getQRCode">
                     添加账号
@@ -934,14 +1005,23 @@ onMounted(() => {
                     <template v-if="!canAdd"> 无法添加更多账号，请删除一些账号再试 （{{ currentCount }}/{{ clamp(bdussNum, 0, Infinity) }}）</template>
                     <template v-else>
                         <div v-if="qrLoginData.done" class="w-full">
+                            <div class="font-bold py-4 text-center" v-if="qrLoginData.message">{{ qrLoginData.message }}</div>
                             <button @click="getQRCode" class="col-span-2 md:col-span-1 px-2 py-1 my-1 w-full rounded-xl border-4 border-sky-500 bg-sky-500 text-gray-100">再次添加</button>
                         </div>
                         <div v-else-if="qrLoginData.sign && qrLoginData.imgurl">
                             <div class="flex justify-center mb-5">
-                                <img class="max-w-36 max-h-36 aspect-square w-full h-full border-4" v-if="qrLoginData.imgurl" :src="'//' + qrLoginData.imgurl" :alt="'登录二维码#https://wappass.baidu.com/wp/?qrlogin=&sign=' + qrLoginData.sign" />
+                                <img
+                                    v-if="!qrLoginData.scanned && qrLoginData.imgurl"
+                                    class="max-w-36 max-h-36 aspect-square w-full h-full border-4 border-gray-500 dark:border-gray-300 rounded-xl p-2 bg-white"
+                                    :src="'//' + qrLoginData.imgurl"
+                                    :alt="'登录二维码#https://wappass.baidu.com/wp/?qrlogin=&sign=' + qrLoginData.sign"
+                                />
+                                <div v-else-if="qrLoginData.scanned" class="max-w-36 max-h-36 aspect-square w-full h-full border-4 border-gray-500 dark:border-gray-300 rounded-xl flex justify-center items-center text-sky-500">
+                                    <uno-icon class="i-bi:check-circle-fill" style="width: 2.5rem; height: 2.5rem" />
+                                </div>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
-                                <button @click="submitQRLogin" class="col-span-2 md:col-span-1 px-2 py-1 my-1 rounded-xl border-4 border-sky-500 hover:bg-sky-500 dark:text-gray-100 hover:text-gray-100 transition-colors">确认</button>
+                                <button @click="getQRCode" class="col-span-2 md:col-span-1 px-2 py-1 my-1 rounded-xl border-4 border-sky-500 hover:bg-sky-500 dark:text-gray-100 hover:text-gray-100 transition-colors">更换二维码</button>
                                 <NuxtLink
                                     role="button"
                                     class="col-span-2 md:col-span-1 px-2 py-1 my-1 rounded-xl border-4 border-sky-500 bg-sky-500 text-gray-100 block text-center"
